@@ -1,0 +1,19 @@
+---
+description: Native ESP-IDF firmware conventions
+globs: firmware/**
+alwaysApply: false
+---
+
+# Firmware
+
+`main/app_main.c` is the composition root. Add a component under `firmware/components/` only when a second responsibility already exists. Keep board-specific code out of portable logic once both exist.
+
+- Write new firmware in C. Use ESP-IDF logging, `esp_err_t`, and the component's `PRIV_REQUIRES`.
+- Do not initialize Wi-Fi, Bluetooth, GPIO, or storage from the startup log.
+- Do not hardcode pins or a module flash size until a board definition exists.
+- Leave generated `sdkconfig` and `build/` untracked.
+
+```c
+/* Startup stays a direct log. No task and no radio init. */
+ESP_LOGI(TAG, "Application: %s %s", app->project_name, app->version);
+```

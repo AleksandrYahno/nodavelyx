@@ -1,0 +1,4 @@
+# Generic ESP32 target. Flash size and pin assignments stay on ESP-IDF
+# defaults until a board definition exists.
+CONFIG_IDF_TARGET="esp32"
+CONFIG_LOG_DEFAULT_LEVEL_INFO=y

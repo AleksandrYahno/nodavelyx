@@ -1,0 +1,37 @@
+# ESP-IDF build output and generated project configuration.
+firmware/build/
+firmware/sdkconfig
+firmware/sdkconfig.old
+firmware/managed_components/
+
+# Component Manager lock files are intentionally not ignored.
+# Track firmware/dependencies.lock when the build generates one.
+
+# Local environments and private material.
+# Public certificates (for example *.crt and *.pem) are not ignored.
+.env
+.env.*
+!.env.example
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+id_ecdsa
+credentials.json
+
+# Local MCP client configuration. The same path is also listed in
+# .git/info/exclude so it stays untracked on this machine.
+.cursor/mcp.json
+
+# Python virtual environments and bytecode.
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Editor and OS files.
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*~
