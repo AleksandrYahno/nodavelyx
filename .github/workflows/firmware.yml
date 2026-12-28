@@ -1,13 +1,15 @@
 name: firmware
 
-# Proposed CI. This workflow has not been executed.
+# Firmware compile check. A green run is not a hardware test.
 #
 # Image: espressif/idf tag v5.5.7, linux/amd64 manifest.
 # Parent index: sha256:aa17bee083eb2dddc80b9e42303da1b37c2339cec539fcb38ebf32c5c3e5cafe
-# That index lists linux/amd64 and linux/arm64. ubuntu-latest on GitHub-hosted
-# runners is linux/amd64, so the job pins the amd64 manifest below.
-# The image entrypoint sources /opt/esp/idf/export.sh. The build script also
-# sources it when idf.py is not already on PATH.
+# That index lists linux/amd64 and linux/arm64. The pinned manifest is the
+# linux/amd64 child. GitHub-hosted ubuntu-24.04 runners are linux/amd64, so the
+# runner architecture matches the image.
+# The image entrypoint sources /opt/esp/idf/export.sh. The build script uses
+# that environment when idf.py resolves to IDF_PATH/tools/idf.py, and sources
+# export.sh only when idf.py is not already on PATH.
 # Do not set IDF_GIT_SAFE_DIR: the image entrypoint would write git config.
 
 on:
@@ -34,7 +36,7 @@ concurrency:
 jobs:
   build:
     name: esp32
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     container:
       image: espressif/idf@sha256:0c586ef0d297a8f38ff30a7e43916173599c185733d1300c32fe4ed3d2078e6b
     steps:

@@ -23,38 +23,163 @@ die() {
 
 trap cleanup EXIT
 
-python3_is_at_least_312() {
-    command -v python3 >/dev/null 2>&1 || return 1
-    # A broken interpreter (wrong architecture, or older than 3.12) is a
-    # failed probe, not a build failure. The caller then looks for python3.12.
-    python3 -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 12) else 1)' >/dev/null 2>&1
+canonical_path() {
+    local path="$1"
+
+    if [[ -z "${path}" ]]; then
+        return 1
+    fi
+    if command -v realpath >/dev/null 2>&1; then
+        realpath "${path}"
+        return
+    fi
+    die "realpath is required to compare ESP-IDF paths on this system."
 }
 
-# detect_python.sh selects the first python3 on PATH. Prefer 3.12 without
-# assuming a particular install prefix such as Homebrew.
-prefer_python312() {
-    if python3_is_at_least_312; then
+idf_py_path() {
+    local resolved
+    resolved=$(command -v idf.py 2>/dev/null || true)
+    if [[ "${resolved}" != */* ]]; then
+        return 1
+    fi
+    canonical_path "${resolved}"
+}
+
+# The SDK's detect_python.sh accepts any interpreter at or above its minimum.
+# The virtualenv directory is named for the interpreter that created it, so
+# activation has to use a Python version whose environment already exists.
+read_min_python() {
+    local detect="$1"
+    local major minor
+
+    [[ -f "${detect}" ]] || die "Python detection script not found at ${detect}."
+    major=$(sed -n 's/^OLDEST_PYTHON_SUPPORTED_MAJOR=\([0-9][0-9]*\).*/\1/p' "${detect}")
+    minor=$(sed -n 's/^OLDEST_PYTHON_SUPPORTED_MINOR=\([0-9][0-9]*\).*/\1/p' "${detect}")
+    [[ -n "${major}" && -n "${minor}" ]] || die "Could not read the minimum Python version from ${detect}."
+    printf '%s.%s\n' "${major}" "${minor}"
+}
+
+read_idf_version() {
+    local header="$1"
+    local major minor
+
+    [[ -f "${header}" ]] || die "ESP-IDF version header not found at ${header}."
+    major=$(sed -n 's/^#define ESP_IDF_VERSION_MAJOR[[:space:]]*\([0-9][0-9]*\).*/\1/p' "${header}")
+    minor=$(sed -n 's/^#define ESP_IDF_VERSION_MINOR[[:space:]]*\([0-9][0-9]*\).*/\1/p' "${header}")
+    [[ -n "${major}" && -n "${minor}" ]] || die "Could not read the ESP-IDF version from ${header}."
+    printf '%s.%s\n' "${major}" "${minor}"
+}
+
+python_version() {
+    local interpreter="$1"
+    # A broken interpreter is a failed probe. The caller tries the next candidate.
+    "${interpreter}" -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null || true
+}
+
+# command -v stops at the first executable. A broken copy earlier on PATH must
+# not hide a later working interpreter of the same name.
+first_working_interpreter() {
+    local name="$1"
+    local dir version
+    local IFS=:
+
+    for dir in ${PATH}; do
+        [[ -n "${dir}" ]] || dir="."
+        if [[ -x "${dir}/${name}" ]]; then
+            version=$(python_version "${dir}/${name}")
+            if [[ -n "${version}" ]]; then
+                printf '%s\n' "${dir}/${name}"
+                return 0
+            fi
+        fi
+    done
+    return 1
+}
+
+version_ge() {
+    local actual="$1"
+    local minimum="$2"
+    awk -v actual="${actual}" -v minimum="${minimum}" 'BEGIN {
+        split(actual, a, ".");
+        split(minimum, m, ".");
+        exit !((a[1] + 0 > m[1] + 0) || (a[1] + 0 == m[1] + 0 && a[2] + 0 >= m[2] + 0));
+    }'
+}
+
+venv_python() {
+    local tools_path="$1"
+    local idf_version="$2"
+    local py_version="$3"
+    local venv="${tools_path}/python_env/idf${idf_version}_py${py_version}_env/bin/python"
+
+    if [[ -x "${venv}" ]] && "${venv}" -c 'import sys' >/dev/null 2>&1; then
+        printf '%s\n' "${venv}"
         return 0
     fi
+    return 1
+}
 
-    local py312
-    py312=$(command -v python3.12 2>/dev/null || true)
-    if [[ -z "${py312}" ]]; then
-        die "Activating ESP-IDF requires Python 3.12 (python3 on PATH is older or missing). Install Python 3.12, or activate ESP-IDF in this shell and run the script again. This script does not install Python."
+select_activation_python() {
+    local detect="${IDF_PATH}/tools/detect_python.sh"
+    local header="${IDF_PATH}/components/esp_common/include/esp_idf_version.h"
+    local minimum idf_version tools_path candidates candidate resolved version venv
+
+    minimum=$(read_min_python "${detect}")
+    idf_version=$(read_idf_version "${header}")
+    tools_path="${IDF_TOOLS_PATH:-${HOME}/.espressif}"
+
+    candidates=$(sed -n 's/^for p_cmd in \(.*\); do/\1/p' "${detect}")
+    if [[ -z "${candidates}" ]]; then
+        candidates="python3 python python3.9 python3.10 python3.11 python3.12 python3.13"
     fi
 
-    SHIM_DIR=$(mktemp -d "${TMPDIR:-/tmp}/nodavelyx-python.XXXXXX")
-    ln -s "${py312}" "${SHIM_DIR}/python3"
-    ln -s "${py312}" "${SHIM_DIR}/python"
-    export PATH="${SHIM_DIR}:${PATH}"
-    hash -r
-    echo "Using Python 3.12 at ${py312} to activate ESP-IDF."
+    for candidate in ${candidates}; do
+        resolved=$(first_working_interpreter "${candidate}" || true)
+        [[ -n "${resolved}" ]] || continue
+        version=$(python_version "${resolved}")
+        [[ -n "${version}" ]] || continue
+        version_ge "${version}" "${minimum}" || continue
+        venv=$(venv_python "${tools_path}" "${idf_version}" "${version}" || true)
+        [[ -n "${venv}" ]] || continue
+
+        if [[ "$(python_version "$(first_working_interpreter python3 || true)")" != "${version}" ]]; then
+            SHIM_DIR=$(mktemp -d "${TMPDIR:-/tmp}/nodavelyx-python.XXXXXX")
+            ln -s "${resolved}" "${SHIM_DIR}/python3"
+            ln -s "${resolved}" "${SHIM_DIR}/python"
+            export PATH="${SHIM_DIR}:${PATH}"
+            hash -r
+        fi
+        echo "Activating ESP-IDF ${idf_version} with Python ${version} at ${resolved}."
+        echo "The SDK accepts Python ${minimum} or newer. This interpreter was selected because ${venv} already exists."
+        return 0
+    done
+
+    die "No working Python interpreter matches an existing ESP-IDF ${idf_version} virtualenv under ${tools_path}/python_env. The SDK accepts Python ${minimum} or newer. This script does not install Python or create the virtualenv. Activate ESP-IDF in this shell, or run the ESP-IDF install script once."
 }
 
 activate_idf_if_needed() {
-    if [[ -n "${IDF_PATH:-}" ]] && command -v idf.py >/dev/null 2>&1; then
+    local active_idf_py expected_idf_py inferred_root
+
+    if [[ -n "${IDF_PATH:-}" ]] && active_idf_py=$(idf_py_path); then
+        if [[ ! -f "${IDF_PATH}/tools/idf.py" ]]; then
+            die "idf.py is ${active_idf_py}, but IDF_PATH is ${IDF_PATH} and ${IDF_PATH}/tools/idf.py does not exist. Refusing to mix ESP-IDF installations. Unset the other environment or set IDF_PATH to the checkout that provides this idf.py."
+        fi
+        expected_idf_py=$(canonical_path "${IDF_PATH}/tools/idf.py")
+        if [[ "${active_idf_py}" != "${expected_idf_py}" ]]; then
+            die "idf.py is ${active_idf_py}, which does not belong to IDF_PATH ${IDF_PATH} (expected ${expected_idf_py}). Refusing to mix ESP-IDF toolchains or Python environments. Unset the other environment or point IDF_PATH at the installation that provides idf.py."
+        fi
         echo "Using the already activated ESP-IDF at ${IDF_PATH}."
         return 0
+    fi
+
+    if [[ -z "${IDF_PATH:-}" ]] && active_idf_py=$(idf_py_path); then
+        inferred_root=$(dirname "$(dirname "${active_idf_py}")")
+        if [[ "$(basename "$(dirname "${active_idf_py}")")" == "tools" && -f "${inferred_root}/export.sh" ]]; then
+            export IDF_PATH="${inferred_root}"
+            echo "Using the already activated ESP-IDF at ${IDF_PATH}."
+            return 0
+        fi
+        die "idf.py is ${active_idf_py}, which is not tools/idf.py from an ESP-IDF checkout, and IDF_PATH is unset. Set IDF_PATH or activate ESP-IDF before running this script."
     fi
 
     if [[ -z "${IDF_PATH:-}" ]]; then
@@ -68,7 +193,7 @@ activate_idf_if_needed() {
         die "export.sh was not found at ${IDF_PATH}/export.sh. Set IDF_PATH to an ESP-IDF checkout. This script does not install ESP-IDF."
     fi
 
-    prefer_python312
+    select_activation_python
 
     # export.sh and the script it evaluates reference optional variables.
     set +u
@@ -76,8 +201,12 @@ activate_idf_if_needed() {
     . "${IDF_PATH}/export.sh"
     set -u
 
-    if ! command -v idf.py >/dev/null 2>&1; then
+    if ! active_idf_py=$(idf_py_path); then
         die "idf.py is not on PATH after sourcing ${IDF_PATH}/export.sh."
+    fi
+    expected_idf_py=$(canonical_path "${IDF_PATH}/tools/idf.py")
+    if [[ "${active_idf_py}" != "${expected_idf_py}" ]]; then
+        die "After sourcing ${IDF_PATH}/export.sh, idf.py is ${active_idf_py}, expected ${expected_idf_py}."
     fi
 }
 
