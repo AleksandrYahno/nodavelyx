@@ -1,0 +1,19 @@
+---
+description: Repository scope, language, and safety constraints
+alwaysApply: true
+---
+
+# Repository conventions
+
+Nodavelyx is a long-term monorepo. Firmware is the only implemented domain.
+
+- Use English for code, comments, docs, and identifiers.
+- Keep changes inside the domain you are editing. Do not add placeholder directories for backend, web, hardware, protocols, or infrastructure.
+- Do not commit or open `.cursor/mcp.json`, `.env` files, or private keys.
+- Do not modify `~/esp/esp-idf` or global shell configuration.
+- Do not commit, push, or open pull requests unless the maintainer asked.
+
+```text
+# Prefer a real firmware change in firmware/
+# Avoid adding an empty backend/ "for later"
+```
