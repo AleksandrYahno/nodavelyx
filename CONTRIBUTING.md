@@ -9,10 +9,11 @@ Code, comments, documentation, identifiers, and commit messages are English.
 ## Local build
 
 ```bash
+. "${IDF_PATH:-$HOME/esp/esp-idf}/export.sh"
 ./scripts/firmware-build.sh
 ```
 
-Run it from any directory. An already activated environment is used only when `idf.py` resolves to `$IDF_PATH/tools/idf.py`. If those paths disagree, the script stops. Otherwise it sources `export.sh` from `IDF_PATH`, or from `$HOME/esp/esp-idf` when `IDF_PATH` is unset, and selects a working Python interpreter that meets the SDK minimum and already has a virtualenv. It does not install Python.
+Run the build script from any directory after ESP-IDF is active. If `idf.py` is absent, the script sources `export.sh` from `IDF_PATH`, or from `$HOME/esp/esp-idf` when `IDF_PATH` is unset. If `idf.py` is not under `IDF_PATH`, the script stops. It does not install Python or the toolchain. The macOS Python 3.12 activation used on the maintainer machine is in the README.
 
 Do not flash hardware from a contribution unless the change is specifically a hardware bring-up that you have run on a device you control. Say so in the pull request. A successful compile does not show that the firmware boots.
 

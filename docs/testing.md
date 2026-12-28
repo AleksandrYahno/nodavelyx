@@ -6,7 +6,7 @@ The firmware currently logs identity and returns. There is no portable logic, no
 
 `./scripts/firmware-build.sh` configures target `esp32` when needed, builds, and prints `idf.py size` and `idf.py partition-table`. Run it a second time to confirm the build is incremental and does not call `idf.py set-target` again.
 
-The GitHub Actions workflow is the same compile check on the pinned `v5.5.7` image, on `ubuntu-24.04`. Pull request #1, commit `ba6b8b3`, job `esp32`, completed successfully. That result covers the workflow as first committed. A green local build is not a CI result, and a green CI job is not evidence that the firmware has booted.
+The GitHub Actions workflow runs that compile check on the pinned `v5.5.7` image and `ubuntu-24.04`. A green local build is not a CI result. A green CI job is not evidence that the firmware has booted. Record a particular run in the pull request, not in this document.
 
 ## Later layers
 

@@ -14,7 +14,7 @@ Implemented:
 
 Not implemented, and not present as directories: backend, web, hardware design, protocol contracts, device connectivity, drivers, and board support.
 
-Local compile checks and the GitHub Actions compile check are separate from hardware validation. No firmware has been flashed. Chip logs and partition fit on a real module have not been observed. The `esp32` job on pull request #1 completed successfully for commit `ba6b8b3`. That run used the workflow as first committed, including `ubuntu-latest`. It does not validate later unpushed workflow edits.
+A local compile, the GitHub Actions compile, and a flash on hardware are separate results. No firmware has been flashed. Chip logs and partition fit on a real module have not been observed.
 
 ## ESP-IDF versions
 
@@ -29,13 +29,28 @@ The multi-arch index for tag `v5.5.7` is `sha256:aa17bee083eb2dddc80b9e42303da1b
 
 ## Build
 
-Prerequisites: ESP-IDF at `$IDF_PATH` or `~/esp/esp-idf`, and an existing ESP-IDF Python virtualenv for that checkout. The selected SDK accepts Python 3.9 or newer. The script uses an already activated environment only when `idf.py` resolves to `$IDF_PATH/tools/idf.py`. Otherwise it sources `export.sh` and selects a working interpreter whose virtualenv already exists. Python 3.12 is used on this machine because that is the virtualenv installed for the local SDK. The script does not install packages or edit shell startup files.
+Activate ESP-IDF, then build from any directory:
 
 ```bash
+. "${IDF_PATH:-$HOME/esp/esp-idf}/export.sh"
 ./scripts/firmware-build.sh
 ```
 
-The script resolves `firmware/` from its own path. It runs `idf.py set-target esp32` only when `sdkconfig` is missing or the configured target is not `esp32`. A second run reuses the existing build directory.
+The script sources `export.sh` itself when `idf.py` is not already on `PATH`. It refuses to run when `idf.py` and `IDF_PATH` come from different checkouts. It runs `idf.py set-target esp32` only when the target is not already `esp32`. A second run reuses the build directory. ESP-IDF chooses the Python interpreter and toolchain. This script does not install them and does not edit shell startup files.
+
+On the maintainer macOS machine, the installed ESP-IDF virtualenv was created with Python 3.12. `export.sh` uses the first `python3` it can run. That is not Python 3.12 on this machine, so point `python3` at 3.12 in the current shell before sourcing `export.sh`:
+
+```bash
+py312=$(command -v python3.12)
+shim=$(mktemp -d)
+ln -s "${py312}" "${shim}/python3"
+ln -s "${py312}" "${shim}/python"
+export PATH="${shim}:${PATH}"
+. "${HOME}/esp/esp-idf/export.sh"
+./scripts/firmware-build.sh
+```
+
+The CI image already activates ESP-IDF through its entrypoint. Do not commit generated `firmware/sdkconfig` or `firmware/build/`.
 
 Generated `firmware/sdkconfig` and `firmware/build/` stay untracked. Do not commit them.
 

@@ -30,7 +30,7 @@ The application links `esp_app_format`, `esp_common`, `esp_hw_support`, `log`, a
 | `firmware/` | Implemented. ESP-IDF application. |
 | `scripts/` | Implemented. One build script. |
 | `docs/` | Implemented. Architecture, roadmap, testing, ADRs. |
-| `.github/workflows/firmware.yml` | Compile check on the pinned `v5.5.7` image. Pull request #1 recorded a successful `esp32` job for commit `ba6b8b3`. |
+| `.github/workflows/firmware.yml` | Compile check on the pinned `v5.5.7` image. |
 | backend, web, hardware, protocols, infrastructure | Not created. |
 
 ## Firmware boundaries, later
@@ -53,7 +53,7 @@ Local builds on the maintainer machine use ESP-IDF `release/v5.5` at revision `b
 
 The CI workflow pins Docker image `espressif/idf` tag `v5.5.7`, linux/amd64 manifest `sha256:0c586ef0d297a8f38ff30a7e43916173599c185733d1300c32fe4ed3d2078e6b`. That manifest was read from the registry index `sha256:aa17bee083eb2dddc80b9e42303da1b37c2339cec539fcb38ebf32c5c3e5cafe`, which lists `linux/amd64` and `linux/arm64`. GitHub-hosted `ubuntu-24.04` is linux/amd64, so the workflow pins the amd64 manifest rather than the index.
 
-The image sets `IDF_PATH=/opt/esp/idf` and uses `/opt/esp/entrypoint.sh`, which sources `export.sh` and then executes the process command. The image `PATH` does not include the toolchain until that export runs. The build script treats the environment as active only when `idf.py` resolves to `$IDF_PATH/tools/idf.py`. If `idf.py` is absent, it sources `export.sh` and selects a working Python interpreter whose virtualenv already exists. A mismatched `idf.py` and `IDF_PATH` stops the build.
+The image sets `IDF_PATH=/opt/esp/idf`. Its entrypoint sources `export.sh` and then runs the job command. The build script uses that environment. If `idf.py` is not on `PATH`, the script sources `export.sh` itself. If `idf.py` is on `PATH` but outside `IDF_PATH`, the script stops. ESP-IDF selects Python and the toolchain.
 
 These SDKs are not identical. Object code, component versions, and toolchain patch levels can differ. Bringing the local checkout and the CI image onto one revision is tracked as future work in the roadmap. This repository does not retarget or reinstall the local SDK.
 

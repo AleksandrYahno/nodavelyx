@@ -7,9 +7,8 @@ name: firmware
 # That index lists linux/amd64 and linux/arm64. The pinned manifest is the
 # linux/amd64 child. GitHub-hosted ubuntu-24.04 runners are linux/amd64, so the
 # runner architecture matches the image.
-# The image entrypoint sources /opt/esp/idf/export.sh. The build script uses
-# that environment when idf.py resolves to IDF_PATH/tools/idf.py, and sources
-# export.sh only when idf.py is not already on PATH.
+# The image entrypoint sources /opt/esp/idf/export.sh before the job command.
+# If idf.py is not already under IDF_PATH, the build script sources export.sh.
 # Do not set IDF_GIT_SAFE_DIR: the image entrypoint would write git config.
 
 on:
