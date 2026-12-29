@@ -29,13 +29,13 @@ The application links `esp_app_format`, `esp_common`, `esp_hw_support`, `log`, a
 |---|---|
 | `firmware/` | Implemented. ESP-IDF application. |
 | `scripts/` | Implemented. One build script. |
-| `docs/` | Implemented. Architecture, roadmap, testing, ADRs. |
+| `docs/` | Implemented. Architecture, roadmap, testing, bring-up, ADRs. |
 | `.github/workflows/firmware.yml` | Compile check on the pinned `v5.5.7` image. |
 | backend, web, hardware, protocols, infrastructure | Not created. |
 
 ## Firmware boundaries, later
 
-These names describe future responsibilities. They are not components in the tree.
+Firmware still has only `main/`. A portable device core is not introduced until a concrete device behavior exists. These names describe future responsibilities. They are not components in the tree.
 
 | Boundary | Responsibility |
 |---|---|
@@ -59,4 +59,4 @@ These SDKs are not identical. Object code, component versions, and toolchain pat
 
 ## Hardware validation
 
-The target name `esp32` selects the ESP32 chip family. It does not select a module flash size or a pinout. `sdkconfig.defaults` leaves flash size on the ESP-IDF default. Startup code reads the flash size at runtime and logs an error if that read fails. Nothing in this repository has been observed on hardware.
+The target name `esp32` selects the ESP32 chip family. It does not select a module flash size or a pinout. `sdkconfig.defaults` leaves flash size on the ESP-IDF default. Startup code reads the flash size at runtime and logs an error if that read fails. Nothing in this repository has been observed on hardware. Compilation, flashing, device boot, and verified runtime behavior remain separate results. The first hardware session follows [bring-up.md](bring-up.md).
