@@ -1,6 +1,7 @@
 name: firmware
 
-# Firmware compile check. A green run is not a hardware test.
+# Firmware compile check and portable host tests.
+# A green run is not a hardware test.
 #
 # Image: espressif/idf tag v5.5.7, linux/amd64 manifest.
 # Parent index: sha256:aa17bee083eb2dddc80b9e42303da1b37c2339cec539fcb38ebf32c5c3e5cafe
@@ -18,11 +19,13 @@ on:
     paths:
       - "firmware/**"
       - "scripts/firmware-build.sh"
+      - "scripts/firmware-host-test.sh"
       - ".github/workflows/firmware.yml"
   pull_request:
     paths:
       - "firmware/**"
       - "scripts/firmware-build.sh"
+      - "scripts/firmware-host-test.sh"
       - ".github/workflows/firmware.yml"
 
 permissions:
@@ -45,3 +48,14 @@ jobs:
       - name: Build
         shell: bash
         run: bash scripts/firmware-build.sh
+
+  host-test:
+    name: host-test
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - name: Host tests
+        shell: bash
+        run: bash scripts/firmware-host-test.sh

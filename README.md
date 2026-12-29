@@ -8,13 +8,15 @@ Nodavelyx is a long-term engineering project. The repository is a polyglot monor
 
 Implemented:
 
-- Native ESP-IDF application `nodavelyx` version 0.1.0 for the generic `esp32` target.
+- Native ESP-IDF application `nodavelyx` version 0.2.0 for the generic `esp32` target.
 - Startup log of application version, ESP-IDF version, chip target, CPU core count, silicon revision, and flash size.
-- Local build script and a GitHub Actions workflow file.
+- Portable sensor API, a deterministic simulated sensor, and one FreeRTOS poller that logs simulated readings.
+- Host tests for the portable sensor API, a local build script, and a GitHub Actions workflow file.
+- Firmware 0.1.0 remains the first physical bring-up baseline. Annotated tag `firmware-0.1.0` currently exists only in the local repository and has not been published. An unpublished tag is distinct from an unavailable commit: `5450a447179b99f91fbdd1eba2277dcefbdcd88b` is the reproducible baseline.
 
-Not implemented, and not present as directories: backend, web, hardware design, protocol contracts, device connectivity, drivers, and board support.
+Not implemented, and not present as directories: backend, web, hardware design, protocol contracts, device connectivity, real sensor drivers, and board support.
 
-A local compile, the GitHub Actions compile, successful flashing, successful device boot, and verified firmware runtime behavior are separate results. No firmware has been flashed. Chip logs and partition fit on a real module have not been observed. The first hardware session follows [docs/bring-up.md](docs/bring-up.md).
+A local compile, host tests, the GitHub Actions compile, QEMU emulation, successful flashing, successful device boot, and verified firmware runtime behavior are separate results. No firmware has been flashed. Chip logs and partition fit on a real module have not been observed. The first hardware session uses firmware 0.1.0 from commit `5450a447179b99f91fbdd1eba2277dcefbdcd88b`, or from local tag `firmware-0.1.0` when that unpublished tag is present, and follows [docs/bring-up.md](docs/bring-up.md).
 
 ## ESP-IDF versions
 
@@ -54,13 +56,21 @@ export PATH="${shim}:${PATH}"
 
 The CI image already activates ESP-IDF through its entrypoint. Generated `firmware/sdkconfig` and `firmware/build/` stay untracked. Do not commit them.
 
+## Host tests
+
+Portable sensor tests compile with the host C compiler and do not use ESP-IDF:
+
+```bash
+./scripts/firmware-host-test.sh
+```
+
 ## Layout
 
 ```text
 firmware/     ESP-IDF project. app_main is the composition root.
 scripts/      Local developer commands.
 docs/         Architecture, roadmap, testing, bring-up, and ADRs.
-.github/      Firmware compile workflow.
+.github/      Firmware compile and host-test workflow.
 ```
 
 ## Further reading
@@ -73,6 +83,7 @@ docs/         Architecture, roadmap, testing, bring-up, and ADRs.
 - [ADR 0001: Polyglot monorepo](docs/adr/0001-polyglot-monorepo.md)
 - [ADR 0002: Native ESP-IDF](docs/adr/0002-native-esp-idf.md)
 - [ADR 0003: Firmware boundaries](docs/adr/0003-firmware-boundaries.md)
+- [ADR 0004: Sensor firmware foundation](docs/adr/0004-sensor-firmware-foundation.md)
 
 ## License
 
