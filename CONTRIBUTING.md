@@ -11,6 +11,7 @@ Code, comments, documentation, identifiers, and commit messages are English.
 ```bash
 . "${IDF_PATH:-$HOME/esp/esp-idf}/export.sh"
 ./scripts/firmware-build.sh
+./scripts/firmware-host-test.sh
 ```
 
 Run the build script from any directory after ESP-IDF is active. If `idf.py` is absent, the script sources `export.sh` from `IDF_PATH`, or from `$HOME/esp/esp-idf` when `IDF_PATH` is unset. If `idf.py` is not under `IDF_PATH`, the script stops. It does not install Python or the toolchain. The macOS Python 3.12 activation used on the maintainer machine is in the README.
@@ -33,4 +34,4 @@ Do not flash hardware from a contribution unless the change is specifically a ha
 
 ## Review
 
-A firmware change should build with `./scripts/firmware-build.sh` twice: once to configure, and once to show the incremental path. Mention warnings that remain. Do not describe device behavior that was not observed.
+A firmware change should build with `./scripts/firmware-build.sh` twice: once to configure, and once to show the incremental path. Run `./scripts/firmware-host-test.sh` when portable sensor code changes. Mention warnings that remain. Do not describe device behavior that was not observed. Host tests and QEMU are not hardware results.

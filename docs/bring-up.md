@@ -2,6 +2,8 @@
 
 This checklist prepares the first hardware session. It does not assume a module flash capacity, a pinout, a serial port name, or that the firmware has already run on a device.
 
+The first session uses firmware 0.1.0. Annotated tag `firmware-0.1.0` currently exists only in the local repository and has not been published. An unpublished tag is distinct from an unavailable commit: baseline commit `5450a447179b99f91fbdd1eba2277dcefbdcd88b` remains available as the reproducible first-session image. Check out that commit, or the local tag when it is present, before building the image that will be flashed. Firmware 0.2.0 on the current development branch is not the first-session image. Keep the original six expected startup diagnostics below. Do not replace them with later polling logs.
+
 Keep these results separate:
 
 - Successful compilation: `./scripts/firmware-build.sh` produced the firmware images.
@@ -22,7 +24,7 @@ Activate ESP-IDF in the shell that will build, detect flash, flash, and monitor.
 ## Before the board is connected
 
 1. Record the board marking, USB cable, and host operating system. Do not assume flash capacity or pinout from the chip name `esp32`. ESP32 modules do not all have the same flash capacity.
-2. Activate ESP-IDF in the current shell, then run `./scripts/firmware-build.sh`. This is a compile check only.
+2. Check out commit `5450a447179b99f91fbdd1eba2277dcefbdcd88b`, or local tag `firmware-0.1.0` when that unpublished tag is present. Activate ESP-IDF in the current shell, then run `./scripts/firmware-build.sh`. This is a compile check only.
 3. Read the effective firmware configuration produced by that build. Do not rely on memory, and do not edit `firmware/sdkconfig.defaults`.
    - `firmware/sdkconfig`: `CONFIG_ESPTOOLPY_FLASHSIZE`, `CONFIG_ESPTOOLPY_HEADER_FLASHSIZE_UPDATE`, and the partition-table choice.
    - The build output of `idf.py size` and `idf.py partition-table`.

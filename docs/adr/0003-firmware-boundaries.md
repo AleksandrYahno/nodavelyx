@@ -1,6 +1,6 @@
 # ADR 0003: Firmware module boundaries
 
-Status: Accepted
+Status: Superseded by ADR 0004
 Date: 2026-12-28
 
 ## Context

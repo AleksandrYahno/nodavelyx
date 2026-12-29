@@ -9,7 +9,7 @@ The firmware target is an ESP32. ESP-IDF is installed locally and is the toolcha
 
 ## Decision
 
-Firmware is a native ESP-IDF CMake project under `firmware/`. The language at the boundary is C. `MINIMAL_BUILD` is on, and component requirements are listed explicitly. The project version is `0.1.0`.
+Firmware is a native ESP-IDF CMake project under `firmware/`. The language at the boundary is C. `MINIMAL_BUILD` is on, and component requirements are listed explicitly. The project version recorded by this decision is `0.1.0`. Firmware 0.2.0 is a later version recorded in ADR 0004.
 
 Local development uses the existing checkout at `~/esp/esp-idf`, branch `release/v5.5`, revision `b5544a6f128`. That tree is 324 commits after tag `v5.5.7`. The repository does not switch, update, or reinstall it.
 
