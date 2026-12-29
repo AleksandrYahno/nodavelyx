@@ -8,7 +8,7 @@ Supersedes: ADR 0003
 
 ADR 0003 kept the whole application in `firmware/main/app_main.c` and forbade background work until a real responsibility existed. Firmware 0.2.0 adds periodic sensor polling with a portable sensor interface and one deterministic simulated sensor. That is a concrete split: portable sensor logic, a simulated implementation, and a FreeRTOS poller.
 
-The first physical hardware session still uses firmware 0.1.0, preserved at commit `5450a447179b99f91fbdd1eba2277dcefbdcd88b`. Local annotated tag `firmware-0.1.0` names that commit and has not been published. An unpublished tag is distinct from an unavailable commit.
+The first physical hardware session used firmware 0.1.0, preserved at commit `5450a447179b99f91fbdd1eba2277dcefbdcd88b`. Published annotated tag `firmware-0.1.0` names that commit. Firmware 0.2.0 was validated on the same board after that baseline session.
 
 ## Decision
 
