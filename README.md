@@ -12,11 +12,12 @@ Implemented:
 - Startup log of application version, ESP-IDF version, chip target, CPU core count, silicon revision, and flash size.
 - Portable sensor API, a deterministic simulated sensor, and one FreeRTOS poller that logs simulated readings.
 - Host tests for the portable sensor API, a local build script, and a GitHub Actions workflow file.
-- Firmware 0.1.0 remains the first physical bring-up baseline. Annotated tag `firmware-0.1.0` currently exists only in the local repository and has not been published. An unpublished tag is distinct from an unavailable commit: `5450a447179b99f91fbdd1eba2277dcefbdcd88b` is the reproducible baseline.
+- Firmware 0.1.0 remains the first physical bring-up baseline. Annotated tag `firmware-0.1.0` is published and peels to commit `5450a447179b99f91fbdd1eba2277dcefbdcd88b`.
+- Phase 2 hardware bring-up is complete. Firmware 0.1.0 and 0.2.0 both flashed, booted, and ran on a physical ESP32-D0WD-V3. Details are in [docs/bring-up.md](docs/bring-up.md).
 
 Not implemented, and not present as directories: backend, web, hardware design, protocol contracts, device connectivity, real sensor drivers, and board support.
 
-A local compile, host tests, the GitHub Actions compile, QEMU emulation, successful flashing, successful device boot, and verified firmware runtime behavior are separate results. No firmware has been flashed. Chip logs and partition fit on a real module have not been observed. The first hardware session uses firmware 0.1.0 from commit `5450a447179b99f91fbdd1eba2277dcefbdcd88b`, or from local tag `firmware-0.1.0` when that unpublished tag is present, and follows [docs/bring-up.md](docs/bring-up.md).
+A local compile, host tests, the GitHub Actions compile, QEMU emulation, successful flashing, successful device boot, and verified firmware runtime behavior are separate results. The first hardware session used firmware 0.1.0 from commit `5450a447179b99f91fbdd1eba2277dcefbdcd88b` and published tag `firmware-0.1.0`. Firmware 0.2.0 was then validated on the same board. Physical flash capacity is 4 MB. Firmware remains configured for 2 MB.
 
 ## ESP-IDF versions
 
