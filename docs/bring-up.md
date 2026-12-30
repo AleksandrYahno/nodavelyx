@@ -1,8 +1,8 @@
 # ESP32 bring-up
 
-This document records the completed first hardware session and keeps the checklist used for that session. It does not assume that every ESP32 module has the same flash capacity or pinout.
+This document records the completed hardware sessions and keeps the checklists used for them. It does not assume that every ESP32 module has the same flash capacity or pinout.
 
-The first session used firmware 0.1.0. Annotated tag `firmware-0.1.0` is published and peels to commit `5450a447179b99f91fbdd1eba2277dcefbdcd88b`. Check out that commit or the published tag before rebuilding the first-session image. Firmware 0.2.0 was validated on the same board after the 0.1.0 session. Keep the original six expected startup diagnostics below. Later polling logs are additional 0.2.0 evidence.
+The first session used firmware 0.1.0. Annotated tag `firmware-0.1.0` is published and peels to commit `5450a447179b99f91fbdd1eba2277dcefbdcd88b`. Check out that commit or the published tag before rebuilding the first-session image. Firmware 0.2.0 was validated on the same board after the 0.1.0 session. Keep the original six expected startup diagnostics below. Later polling logs are additional 0.2.0 evidence. Firmware 0.3.0 peripheral checks are in [Prototype peripherals](#prototype-peripherals-firmware-030).
 
 Keep these results separate:
 
@@ -78,15 +78,15 @@ During that clean capture, no deadline-miss warning, panic, watchdog reset, brow
 ## Known limitations
 
 - Physical flash capacity is 4 MB. Firmware remains configured for 2 MB. The corresponding boot warning is expected.
-- Physical sensor drivers have not been validated.
-- FreeRTOS error paths, missed-deadline handling, and stack margins remain unverified.
+- Firmware 0.3.0 limitations are listed under [Remaining limitations](#remaining-limitations).
+- FreeRTOS error paths and missed-deadline handling are covered only by host tests. Stack margins remain unverified.
 - Runtime observations are bounded tests. They are not long-term reliability guarantees.
-- Local ESP-IDF differs from the pinned CI environment. See [README.md](../README.md).
+- Local ESP-IDF differs from the pinned CI environment. See [development.md](development.md).
 - Factory backup restorability has not been tested.
 
 ## Shell and directories
 
-Activate ESP-IDF in the shell that will build, detect flash, flash, and monitor. Follow [README.md](../README.md). On the maintainer macOS machine, that includes making Python 3.12 the `python3` that `export.sh` finds.
+Activate ESP-IDF in the shell that will build, detect flash, flash, and monitor. Follow [development.md](development.md). On the maintainer macOS machine, that includes making Python 3.12 the `python3` that `export.sh` finds.
 
 `./scripts/firmware-build.sh` can run from any directory. If `idf.py` is absent, the script sources `export.sh` only for that script process. That does not activate the parent shell. Flash, flash detection, and monitor still need ESP-IDF active in the current shell.
 
@@ -160,9 +160,9 @@ Flash size: <bytes> bytes
 
 Record the logged ESP-IDF version, core count, silicon revision, and flash size. Do not assume a core count or revision. The ESP-IDF line must match the SDK that produced the flashed image. On the current maintainer machine, a local build may append `-dirty` to that version string.
 
-Firmware 0.2.0 uses the same six lines with application version `0.2.0`, then starts simulated polling.
+Firmware 0.2.0 uses the same six lines with application version `0.2.0`, then starts simulated polling. Firmware 0.3.0 reports `0.3.0` and starts the physical peripherals.
 
-11. If the flash-size read fails, `app_main` logs this error and returns without aborting:
+11. If the flash-size read fails, `app_main` logs this error and continues without aborting:
 
 ```text
 Failed to read flash size: <error name>
@@ -181,6 +181,46 @@ Classify that path as follows:
 ## What the first session did not include
 
 The first session did not start Wi-Fi, GPIO experiments, a portable device core, or a command protocol. A compile, a CI job, a successful flash, a boot banner, or this checklist is still not proof that later hardware work is complete.
+
+## Prototype peripherals (firmware 0.3.0)
+
+Phase 3 implementation and local hardware validation are complete. Wiring is documented in [hardware/wiring.md](hardware/wiring.md). The log names are `light0` for the light sensor on GPIO19, `dht0` for the DHT11 on GPIO18, and `oled` for the display on GPIO21 and GPIO22.
+
+### Checklist
+
+1. With USB disconnected, check each module's pin labels, its 3.3 V rating, and that no loose leads can short.
+2. Run `./scripts/firmware-host-test.sh` and `./scripts/firmware-build.sh`, then complete steps 4 to 8 of the checklist above.
+3. Confirm the six startup diagnostics with `Application: nodavelyx 0.3.0`, followed by an initialization result for `OLED`, `light0`, and `dht0`.
+4. Confirm `light0` readings every second and `dht0` readings every two seconds, with no failed reads, missed deadlines, brownouts, or unexpected resets. Initialization alone does not prove that a peripheral works.
+5. Light sensor: hold bright light and full darkness for at least five readings each, three times. On this prototype, expect raw 0 and `BRIGHT` in light, and raw 1 and `DARK` in darkness. Pass only when each condition gives one stable, opposite level. If the level never changes and the module has a threshold adjustment, adjust it.
+6. DHT11: compare with a reference thermometer or hygrometer, then breathe gently near the sensor and confirm that humidity rises and later falls.
+7. OLED: for an unknown panel, clear `BOARD_OLED_PROFILE_VERIFIED` in `board.h`. A correct profile shows clean text and all four border edges. A shifted image or noisy edge strip suggests SH1106. Squashed or partial output suggests the wrong height.
+8. Cat animation: after 15 seconds of dashboard, confirm 5 seconds of animation with blinking eyes and a moving tail, then a clean return to the dashboard. The log marks each switch with `screen: Showing`.
+
+### Observed results
+
+- Flashing succeeded with verified image hashes. The application binary is 197808 bytes, and 81% of the factory partition is free. The partition table is unchanged.
+- A 65-second capture covering three animation cycles showed all startup diagnostics, 65 consecutive `light0` readings at 1000 ms intervals, and 32 consecutive `dht0` readings at 2000 ms intervals. No failed read, missed deadline, brownout, watchdog error, or unexpected reset appeared.
+- DHT11: checksum-valid readings of 23.4 to 24.1 C and 41 to 44 % relative humidity across captures. The sensor reports tenths of a degree.
+- Light sensor: the maintainer verified on the prototype that LOW (0) means bright conditions and HIGH (1) means darkness. The driver and serial log keep the raw level, and the OLED shows `BRIGHT` or `DARK`.
+- OLED: one device answered at 0x3C. The maintainer visually confirmed clean text and a complete border with the SSD1306 128x64 profile, which is now marked verified.
+- Cat animation: the log showed switches at 15 and 5 second intervals. The maintainer visually confirmed clean animation and a clean return to the dashboard.
+
+### Remaining limitations
+
+- Light polarity applies to this module only. The switching threshold is fixed by the module, and the one-second poll can miss brief changes. A disconnected or floating input still produces readings.
+- DHT11 accuracy was not compared with a reference, and its response to a controlled change in conditions was not tested. A single failed read replaces the displayed values with `ERR` until the next read.
+- Each DHT11 read masks interrupts on one core for about 5 ms. This may conflict with future radio or other timing-sensitive work.
+- The OLED controller and resolution cannot be detected over I2C. The visual check confirms compatibility with the SSD1306 128x64 profile and does not identify the exact chip.
+- The OLED wiring is temporary and unsoldered. After the first successful attach, recovery only looks for the display at the same address.
+- Both sensors share one task, so a slow read delays the other sensor within that cycle.
+- While the cat is shown, a sensor failure appears only in the log until the dashboard returns, up to 5 seconds later.
+- The cat animation supports only 128x64 panels, and its frame timing follows the 10 ms FreeRTOS tick.
+- Peripheral failure handling and missed-deadline handling were exercised only in host tests. Task stack margins were not measured.
+- `sensor_sim` is not included in the firmware image, and firmware 0.3.0 was not run in QEMU. CI results are recorded on the pull request.
+- Runtime observations cover about one minute per capture.
+
+To return to the simulated-sensor baseline, build and flash firmware 0.2.0 from commit `b3641b4139678c99805a5a20bf61c881bf5b05c2`.
 
 ## Maintainer environment observation
 

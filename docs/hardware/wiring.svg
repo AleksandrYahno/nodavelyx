@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="640" viewBox="0 0 960 640" role="img" aria-labelledby="title desc" font-family="Helvetica, Arial, sans-serif">
+  <title id="title">JARVIS prototype wiring diagram</title>
+  <desc id="desc">Logical wiring of an ESP32-WROOM-32 board. OLED SDA connects to GPIO21 and SCL to GPIO22. DHT11 DATA connects to GPIO18. Light sensor DO connects to GPIO19 and AO is not connected. All three peripherals share the 3V3 and GND rails.</desc>
+  <style>
+    .h1 { font-size: 22px; font-weight: 700; fill: #0f172a; }
+    .sub { font-size: 13px; fill: #475569; }
+    .name { font-size: 16px; font-weight: 700; fill: #0f172a; }
+    .info { font-size: 12.5px; fill: #475569; }
+    .pin { font-family: Menlo, Consolas, monospace; font-size: 13px; font-weight: 600; fill: #0f172a; }
+    .sig { font-family: Menlo, Consolas, monospace; font-size: 12px; font-weight: 600; }
+    .box { fill: #f8fafc; stroke: #334155; stroke-width: 2; }
+    .wire { fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+    .vcc { stroke: #dc2626; }
+    .gnd { stroke: #1f2937; }
+    .i2c { stroke: #2563eb; }
+    .dht { stroke: #059669; }
+    .ldr { stroke: #d97706; }
+  </style>
+
+  <rect width="960" height="640" rx="12" fill="#ffffff"/>
+  <text x="40" y="44" class="h1">JARVIS prototype wiring</text>
+  <text x="40" y="66" class="sub">Logical connections only. Pin order and placement do not represent physical layout.</text>
+
+  <!-- Shared power rails -->
+  <g id="power-rails">
+    <path class="wire vcc" d="M150 120 V96 H860 V478"/>
+    <path class="wire gnd" d="M150 540 V566 H900 V222"/>
+    <text x="480" y="90" class="sig" fill="#dc2626" text-anchor="middle">3.3 V rail (shared)</text>
+    <text x="480" y="586" class="sig" fill="#1f2937" text-anchor="middle">GND rail (shared)</text>
+  </g>
+
+  <!-- ESP32 -->
+  <g id="esp32">
+    <rect class="box" x="40" y="120" width="220" height="420" rx="10" style="fill:#eef2ff"/>
+    <text x="150" y="142" class="pin" style="fill:#dc2626" text-anchor="middle">3V3</text>
+    <text x="150" y="528" class="pin" text-anchor="middle">GND</text>
+    <text x="112" y="318" class="name" text-anchor="middle">ESP32</text>
+    <text x="112" y="338" class="info" text-anchor="middle">ESP32-WROOM-32</text>
+    <text x="112" y="356" class="info" text-anchor="middle">USB powered</text>
+    <g text-anchor="end">
+      <text x="246" y="196" class="pin">GPIO21</text>
+      <text x="246" y="226" class="pin">GPIO22</text>
+      <text x="246" y="344" class="pin">GPIO18</text>
+      <text x="246" y="476" class="pin">GPIO19</text>
+    </g>
+  </g>
+
+  <!-- OLED -->
+  <g id="oled">
+    <rect class="box" x="480" y="120" width="330" height="130" rx="10"/>
+    <text x="645" y="146" class="name" text-anchor="middle">OLED display</text>
+    <text x="650" y="196" class="info" text-anchor="middle">SSD1306-compatible, 128×64</text>
+    <text x="650" y="216" class="info" text-anchor="middle">I2C address 0x3C</text>
+    <text x="494" y="196" class="pin">SDA</text>
+    <text x="494" y="226" class="pin">SCL</text>
+    <text x="796" y="196" class="pin" style="fill:#dc2626" text-anchor="end">VCC</text>
+    <text x="796" y="226" class="pin" text-anchor="end">GND</text>
+    <path class="wire i2c" d="M260 192 H480 M260 222 H480"/>
+    <text x="370" y="185" class="sig" fill="#2563eb" text-anchor="middle">SDA · I2C data</text>
+    <text x="370" y="215" class="sig" fill="#2563eb" text-anchor="middle">SCL · I2C clock</text>
+    <path class="wire vcc" d="M810 192 H860"/>
+    <path class="wire gnd" d="M810 222 H852 a8 8 0 0 1 16 0 H900"/>
+    <circle cx="860" cy="192" r="5" fill="#dc2626"/>
+  </g>
+
+  <!-- DHT11 -->
+  <g id="dht11">
+    <rect class="box" x="480" y="272" width="330" height="100" rx="10"/>
+    <text x="645" y="298" class="name" text-anchor="middle">DHT11</text>
+    <text x="650" y="338" class="info" text-anchor="middle">Temperature and humidity</text>
+    <text x="494" y="344" class="pin">DATA</text>
+    <text x="796" y="324" class="pin" style="fill:#dc2626" text-anchor="end">VCC</text>
+    <text x="796" y="354" class="pin" text-anchor="end">GND</text>
+    <path class="wire dht" d="M260 340 H480"/>
+    <text x="370" y="333" class="sig" fill="#059669" text-anchor="middle">DATA · single-wire</text>
+    <path class="wire vcc" d="M810 320 H860"/>
+    <path class="wire gnd" d="M810 350 H852 a8 8 0 0 1 16 0 H900"/>
+    <circle cx="860" cy="320" r="5" fill="#dc2626"/>
+    <circle cx="900" cy="350" r="5" fill="#1f2937"/>
+  </g>
+
+  <!-- Light sensor -->
+  <g id="light-sensor">
+    <rect class="box" x="480" y="394" width="330" height="146" rx="10"/>
+    <text x="645" y="420" class="name" text-anchor="middle">Light sensor</text>
+    <text x="645" y="440" class="info" text-anchor="middle">LOW (0) = BRIGHT · HIGH (1) = DARK</text>
+    <text x="494" y="476" class="pin">DO</text>
+    <text x="494" y="512" class="pin" style="fill:#64748b">AO</text>
+    <text x="796" y="482" class="pin" style="fill:#dc2626" text-anchor="end">VCC</text>
+    <text x="796" y="512" class="pin" text-anchor="end">GND</text>
+    <path class="wire ldr" d="M260 472 H480"/>
+    <text x="370" y="465" class="sig" fill="#b45309" text-anchor="middle">DO · digital signal</text>
+    <path class="wire" stroke="#94a3b8" stroke-dasharray="4 6" d="M480 508 H446"/>
+    <path class="wire" stroke="#64748b" style="stroke-width:2.5" d="M434 502 l12 12 M446 502 l-12 12"/>
+    <text x="424" y="512" class="info" text-anchor="end">Not connected</text>
+    <path class="wire vcc" d="M810 478 H860"/>
+    <path class="wire gnd" d="M810 508 H900"/>
+    <circle cx="900" cy="508" r="5" fill="#1f2937"/>
+  </g>
+
+  <!-- Legend -->
+  <g id="legend" transform="translate(40 616)">
+    <path class="wire vcc" d="M0 0 h24"/><text x="32" y="4" class="info">3.3 V</text>
+    <path class="wire gnd" d="M90 0 h24"/><text x="122" y="4" class="info">GND</text>
+    <path class="wire i2c" d="M180 0 h24"/><text x="212" y="4" class="info">I2C</text>
+    <path class="wire dht" d="M262 0 h24"/><text x="294" y="4" class="info">DHT single-wire</text>
+    <path class="wire ldr" d="M414 0 h24"/><text x="446" y="4" class="info">Digital signal</text>
+    <circle cx="566" cy="0" r="5" fill="#334155"/><text x="580" y="4" class="info">Junction</text>
+    <path class="wire gnd" d="M656 0 h6 a8 8 0 0 1 16 0 h6"/><text x="692" y="4" class="info">Crossing, not connected</text>
+  </g>
+</svg>
