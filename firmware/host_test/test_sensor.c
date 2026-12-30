@@ -50,7 +50,8 @@ static sensor_status_t stub_read(sensor_t *sensor, sensor_reading_t *out)
     stub->read_calls++;
 
     out->name = "mutated";
-    out->value = 42;
+    out->count = 1;
+    out->measurements[0].value = 42;
     out->sequence = 99;
 
     if (stub->fail_next_read) {
@@ -59,7 +60,7 @@ static sensor_status_t stub_read(sensor_t *sensor, sensor_reading_t *out)
     }
 
     out->name = sensor->name;
-    out->value = stub->value;
+    out->measurements[0].value = stub->value;
     out->sequence = (uint32_t)stub->read_calls;
     return stub->read_status;
 }
@@ -86,7 +87,7 @@ static void check_sim_reading(const sensor_reading_t *reading, uint32_t sequence
     CHECK(reading->name != NULL);
     CHECK(strcmp(reading->name, SENSOR_SIM_NAME) == 0);
     CHECK(reading->sequence == sequence);
-    CHECK(reading->value == SENSOR_SIM_VALUE_BASE + (int32_t)(sequence % SENSOR_SIM_VALUE_SPAN));
+    CHECK(reading->measurements[0].value == SENSOR_SIM_VALUE_BASE + (int32_t)(sequence % SENSOR_SIM_VALUE_SPAN));
 }
 
 static void test_status_names(void)
@@ -131,7 +132,7 @@ static void test_sim_bind_and_sequence(void)
     }
 
     CHECK(reading.sequence == 10);
-    CHECK(reading.value == SENSOR_SIM_VALUE_BASE);
+    CHECK(reading.measurements[0].value == SENSOR_SIM_VALUE_BASE);
 }
 
 static void test_sim_rebind_before_init(void)
@@ -225,7 +226,7 @@ static void test_missing_ops_after_init(void)
     stub_sensor_t stub;
     sensor_reading_t reading = {
         .name = "original",
-        .value = 123,
+        .measurements = {{SENSOR_QUANTITY_RAW, 123}},
         .sequence = 5,
     };
     sensor_ops_t missing_read = {
@@ -239,13 +240,13 @@ static void test_missing_ops_after_init(void)
     sensor.ops = NULL;
     CHECK(sensor_read(&sensor, &reading) == SENSOR_ERR_INVALID_ARG);
     CHECK(strcmp(reading.name, "original") == 0);
-    CHECK(reading.value == 123);
+    CHECK(reading.measurements[0].value == 123);
     CHECK(reading.sequence == 5);
 
     sensor.ops = &missing_read;
     CHECK(sensor_read(&sensor, &reading) == SENSOR_ERR_INVALID_ARG);
     CHECK(strcmp(reading.name, "original") == 0);
-    CHECK(reading.value == 123);
+    CHECK(reading.measurements[0].value == 123);
     CHECK(reading.sequence == 5);
 }
 
@@ -255,7 +256,7 @@ static void test_init_failure_retry_and_read_before_init(void)
     stub_sensor_t stub;
     sensor_reading_t reading = {
         .name = "original",
-        .value = 123,
+        .measurements = {{SENSOR_QUANTITY_RAW, 123}},
         .sequence = 5,
     };
 
@@ -264,7 +265,7 @@ static void test_init_failure_retry_and_read_before_init(void)
 
     CHECK(sensor_read(&sensor, &reading) == SENSOR_ERR_NOT_READY);
     CHECK(strcmp(reading.name, "original") == 0);
-    CHECK(reading.value == 123);
+    CHECK(reading.measurements[0].value == 123);
     CHECK(reading.sequence == 5);
 
     CHECK(sensor_init(&sensor) == SENSOR_ERR_READ_FAILED);
@@ -278,7 +279,7 @@ static void test_init_failure_retry_and_read_before_init(void)
     CHECK(stub.init_calls == 2);
     CHECK(sensor_read(&sensor, &reading) == SENSOR_OK);
     CHECK(strcmp(reading.name, "stub") == 0);
-    CHECK(reading.value == 7);
+    CHECK(reading.measurements[0].value == 7);
 }
 
 static void test_failed_read_preserves_output_and_recovers(void)
@@ -287,7 +288,7 @@ static void test_failed_read_preserves_output_and_recovers(void)
     stub_sensor_t stub;
     sensor_reading_t reading = {
         .name = "original",
-        .value = 123,
+        .measurements = {{SENSOR_QUANTITY_RAW, 123}},
         .sequence = 5,
     };
     sensor_status_t status;
@@ -299,14 +300,14 @@ static void test_failed_read_preserves_output_and_recovers(void)
     status = sensor_read(&sensor, &reading);
     CHECK(status == SENSOR_ERR_READ_FAILED);
     CHECK(strcmp(reading.name, "original") == 0);
-    CHECK(reading.value == 123);
+    CHECK(reading.measurements[0].value == 123);
     CHECK(reading.sequence == 5);
     CHECK(stub.read_calls == 1);
 
     status = sensor_read(&sensor, &reading);
     CHECK(status == SENSOR_OK);
     CHECK(strcmp(reading.name, "stub") == 0);
-    CHECK(reading.value == 7);
+    CHECK(reading.measurements[0].value == 7);
     CHECK(reading.sequence == 2);
     CHECK(stub.read_calls == 2);
 }
