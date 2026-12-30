@@ -12,16 +12,19 @@ Status labels: **done** is in the tree, **next** is the following engineering ta
 - Architecture notes, ADRs, and a firmware compile workflow.
 - ESP32 bring-up checklist and observed Phase 2 results in [bring-up.md](bring-up.md).
 - Phase 2 hardware bring-up: firmware 0.1.0 and 0.2.0 flashed, booted, and ran on a physical ESP32-D0WD-V3.
+- Phase 3 implementation: ESP-IDF firmware 0.3.0 with a board definition, multi-sensor polling, light sensor and DHT11 drivers, an OLED dashboard, and an animated cat screen.
+- Phase 3 local hardware validation on the assembled prototype, with [wiring documentation](hardware/wiring.md) and [results](bring-up.md#observed-results).
 
 ## Next
 
-- Phase 3: real physical sensors and GPIO fundamentals. This continues the existing board-support and sensor-driver work. It is not started in this documentation update.
+- Close the open Phase 3 checks: compare the DHT11 with a reference and test its response, exercise peripheral failures on hardware, measure task stack margins, and run a longer soak test.
+- Secure the temporary OLED wiring.
 - Align local ESP-IDF `release/v5.5` at `b5544a6f128` with CI image `v5.5.7`, or pin CI to the same local revision once an immutable image for that revision exists. Until then, treat the two builds as different.
 - Keep the pinned image digest current when Espressif publishes a newer `v5.5` patch that this project chooses to adopt.
 
 ## Later
 
-- Board support for one specific module, including flash size and pins.
-- A real sensor driver behind the existing sensor API.
-- Target tests once behavior depends on the chip and a device is available.
+- Extend board support with the module flash size and further pins.
+- Further real sensor drivers behind the existing sensor API.
+- Automated target tests.
 - Connectivity, device protocol contracts, backend, and web client. Each one starts as its own build when the work begins, not as an empty directory now.

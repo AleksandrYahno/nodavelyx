@@ -1,6 +1,6 @@
 # ADR 0004: Sensor firmware foundation
 
-Status: Accepted
+Status: Accepted, amended by ADR 0005
 Date: 2026-12-29
 Supersedes: ADR 0003
 

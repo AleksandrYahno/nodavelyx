@@ -29,7 +29,9 @@ static sensor_status_t sensor_sim_read(sensor_t *sensor, sensor_reading_t *out)
 
     out->name = sensor->name;
     out->sequence = sequence;
-    out->value = SENSOR_SIM_VALUE_BASE + (int32_t)(sequence % SENSOR_SIM_VALUE_SPAN);
+    out->count = 1;
+    out->measurements[0].quantity = SENSOR_QUANTITY_RAW;
+    out->measurements[0].value = SENSOR_SIM_VALUE_BASE + (int32_t)(sequence % SENSOR_SIM_VALUE_SPAN);
     sim->next_sequence = sequence + 1;
     return SENSOR_OK;
 }
