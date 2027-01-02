@@ -1,6 +1,6 @@
 # ADR 0006: Display task and cat animation
 
-Status: Accepted
+Status: Accepted, screen schedule amended by ADR 0007
 Date: 2026-12-30
 Amends: ADR 0005
 
@@ -16,7 +16,7 @@ In the pre-release [ADR 0005](0005-integrated-prototype-peripherals.md) design, 
 - The poller callback only copies the latest readings into a shared snapshot under a short critical section and wakes the display task.
 - The OLED driver now sends only the changed span of each page. Its retry and refresh interval changed from a count of ten flushes to 10 seconds of elapsed time, so the frame rate does not change it.
 
-`sensor_poll` remains the only poller. The firmware version stays 0.3.0.
+`sensor_poll` remains the only poller. This decision recorded firmware 0.3.0. [ADR 0007](0007-wifi-discovery-and-screen-lifecycle.md) later replaced the 15-second and 5-second screen schedule and added Wi-Fi discovery.
 
 ## Consequences
 

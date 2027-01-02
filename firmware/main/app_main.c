@@ -13,6 +13,7 @@
 #include "sensor_dht11.h"
 #include "sensor_light.h"
 #include "sensor_poll.h"
+#include "wifi_scan.h"
 
 static const char *TAG = "nodavelyx";
 
@@ -144,4 +145,9 @@ void app_main(void)
     log_flash_size();
     start_display();
     start_sensor_polling();
+
+    esp_err_t err = wifi_scan_start();
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Failed to start Wi-Fi scan: %s; continuing without scan", esp_err_to_name(err));
+    }
 }

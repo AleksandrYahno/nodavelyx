@@ -45,13 +45,17 @@ host_test() {
         -I "${C}/sensor_dht11/include" -I "${C}/sensor_poll/include" \
         -I "${C}/oled/include" -I "${C}/status_screen/include" \
         -I "${C}/cat_animation/include" -I "${C}/screen_manager/include" \
+        -I "${C}/wifi_scan/include" \
         "${C}/sensor/sensor.c" "${T}/test_${name}.c" "$@" -o "${OUT_DIR}/test_${name}"
     "${OUT_DIR}/test_${name}"
 }
 
-host_test measurements "${C}/oled/oled_canvas.c" "${C}/status_screen/status_screen.c"
+host_test measurements "${C}/oled/oled_canvas.c" "${C}/status_screen/status_screen.c" \
+    "${C}/status_screen/wifi_connection.c" "${C}/wifi_scan/wifi_discovery.c"
+host_test wifi_discovery "${C}/wifi_scan/wifi_discovery.c"
 host_test sensor_dht11 -DSTUB_GPIO_ALLOW_OUTPUT "${C}/sensor_dht11/sensor_dht11.c"
 host_test oled "${C}/oled/oled.c" "${C}/oled/oled_canvas.c"
 host_test sensor_poll "${C}/sensor_poll/sensor_poll.c"
 host_test screens "${C}/oled/oled_canvas.c" "${C}/status_screen/status_screen.c" \
-    "${C}/cat_animation/cat_animation.c" "${C}/screen_manager/screen_manager.c"
+    "${C}/status_screen/wifi_connection.c" "${C}/cat_animation/cat_animation.c" \
+    "${C}/screen_manager/screen_manager.c" "${C}/wifi_scan/wifi_discovery.c"

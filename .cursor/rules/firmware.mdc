@@ -16,12 +16,13 @@ alwaysApply: false
 - After startup, only the display task in `screen_manager` accesses the OLED. Keep its priority below the poller. Pass readings with `screen_task_publish()`.
 - Drive screen timing from elapsed time and keep animation assets in `const` storage.
 - After a missed poll deadline, resynchronize without repeated catch-up samples. One immediate follow-up sample may occur.
-- Do not initialize Wi-Fi, Bluetooth, GPIO, or storage from the startup log.
+- Do not initialize Bluetooth, GPIO, or storage from the startup log. Wi-Fi discovery starts after that log, from `app_main`, and it must not connect or store credentials.
 - Define pins only in `firmware/components/board/`. Drivers receive pins from the caller. Keep `docs/hardware/` in sync with `board.h`. Do not hardcode a module flash size until the board definition covers it.
 - `sensor_light` configures its pin as an input only and reports the raw level. Light polarity lives in `board.h` and is applied only for display.
 - Driver waits need timeouts. One peripheral failure must not stop the others.
 - Change the OLED profile in `board.h` only with `BOARD_OLED_PROFILE_VERIFIED` cleared until it is confirmed visually.
 - Leave generated `sdkconfig` and `build/` untracked.
+- After a successful firmware implementation, follow the automatic flash workflow in `.cursor/rules/firmware-workflow.mdc`.
 
 ```c
 /* Composition: diagnostics, display init, sensor setup, display task, poller. */

@@ -1,6 +1,6 @@
 # ADR 0005: Integrated prototype peripherals
 
-Status: Accepted, amended by ADR 0006
+Status: Accepted, amended by ADR 0006 and ADR 0007
 Date: 2026-12-30
 Amends: ADR 0004
 

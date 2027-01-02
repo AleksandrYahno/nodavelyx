@@ -229,6 +229,8 @@ static void test_canvas(void)
         CHECK(c.pixels[i] == 0);
     }
     oled_canvas_border(&c);
+    CHECK(oled_canvas_header_height(&c) == OLED_UI_HEADER_HEIGHT);
+    CHECK(oled_canvas_content_top(&c) == OLED_UI_CONTENT_TOP);
     CHECK(oled_canvas_get(&c, 0, 0) && oled_canvas_get(&c, 127, 63) && !oled_canvas_get(&c, 1, 1));
     oled_canvas_clear(&c);
     CHECK(oled_canvas_text(&c, 0, 0, 1, "L") == 6);

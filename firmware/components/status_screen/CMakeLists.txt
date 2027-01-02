@@ -1,5 +1,5 @@
 idf_component_register(
-    SRCS "status_screen.c"
+    SRCS "status_screen.c" "wifi_connection.c"
     INCLUDE_DIRS "include"
-    REQUIRES sensor oled
+    REQUIRES sensor oled wifi_scan
 )

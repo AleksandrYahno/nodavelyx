@@ -53,9 +53,39 @@ void oled_canvas_set(oled_canvas_t *canvas, int x, int y)
     }
 }
 
+void oled_canvas_unset(oled_canvas_t *canvas, int x, int y)
+{
+    if (in_bounds(canvas, x, y)) {
+        canvas->pixels[(y / 8) * canvas->width + x] &= (uint8_t)~(1u << (y % 8));
+    }
+}
+
 bool oled_canvas_get(const oled_canvas_t *canvas, int x, int y)
 {
     return in_bounds(canvas, x, y) && (canvas->pixels[(y / 8) * canvas->width + x] & (1u << (y % 8))) != 0;
+}
+
+int oled_canvas_header_height(const oled_canvas_t *canvas)
+{
+    if (canvas == NULL || canvas->height < OLED_MAX_HEIGHT) {
+        return 0;
+    }
+    return OLED_UI_HEADER_HEIGHT;
+}
+
+int oled_canvas_content_top(const oled_canvas_t *canvas)
+{
+    return oled_canvas_header_height(canvas);
+}
+
+void oled_canvas_hline(oled_canvas_t *canvas, int x, int y, int width)
+{
+    if (canvas == NULL || width <= 0) {
+        return;
+    }
+    for (int i = 0; i < width; i++) {
+        oled_canvas_set(canvas, x + i, y);
+    }
 }
 
 void oled_canvas_border(oled_canvas_t *canvas)
@@ -68,6 +98,14 @@ void oled_canvas_border(oled_canvas_t *canvas)
         oled_canvas_set(canvas, 0, y);
         oled_canvas_set(canvas, canvas->width - 1, y);
     }
+}
+
+int oled_canvas_text_width(int scale, const char *text)
+{
+    if (text == NULL || scale < 1) {
+        return 0;
+    }
+    return (int)strlen(text) * OLED_FONT_ADVANCE * scale;
 }
 
 int oled_canvas_text(oled_canvas_t *canvas, int x, int y, int scale, const char *text)
@@ -91,7 +129,7 @@ int oled_canvas_text(oled_canvas_t *canvas, int x, int y, int scale, const char 
                 }
             }
         }
-        x += 6 * scale;
+        x += OLED_FONT_ADVANCE * scale;
     }
     return x;
 }

@@ -51,21 +51,28 @@ static void poll_one(size_t i)
         status = sensor_init(sensor);
         if (status == SENSOR_OK) {
             ESP_LOGI(TAG, "Sensor %s initialized on retry", state->name);
-        } else {
-            ESP_LOGE(TAG, "Sensor %s init failed: %s", state->name, sensor_status_name(status));
         }
     }
 
     if (status == SENSOR_OK) {
         status = sensor_read(sensor, &state->reading);
         if (status == SENSOR_OK) {
+            if (state->consecutive_failures > 0) {
+                ESP_LOGI(TAG, "Sensor %s recovered after %lu failure(s)", state->name,
+                         (unsigned long)state->consecutive_failures);
+            }
+            state->consecutive_failures = 0;
             log_reading(&state->reading);
         } else if (status == SENSOR_ERR_NOT_READY) {
             /* The driver is enforcing its sampling interval. Keep the last state. */
-            ESP_LOGW(TAG, "Sensor %s not ready; skipping this read", state->name);
             return;
-        } else {
-            ESP_LOGE(TAG, "Sensor %s read failed: %s", state->name, sensor_status_name(status));
+        }
+    }
+
+    if (status != SENSOR_OK) {
+        state->consecutive_failures++;
+        if (state->consecutive_failures == 1 || (state->consecutive_failures % 8) == 0) {
+            ESP_LOGE(TAG, "Sensor %s failed: %s", state->name, sensor_status_name(status));
         }
     }
 

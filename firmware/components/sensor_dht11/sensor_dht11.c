@@ -13,6 +13,8 @@
 #define DHT11_EDGE_TIMEOUT_US 150
 #define DHT11_BIT_THRESHOLD_US 48
 #define DHT11_FRAME_BYTES 5
+#define DHT11_RECOVER_AFTER_FAILURES 3
+#define DHT11_LOG_EVERY_FAILURES 8
 
 static const char *TAG = "sensor_dht11";
 static portMUX_TYPE s_capture_lock = portMUX_INITIALIZER_UNLOCKED;
@@ -92,18 +94,8 @@ static const char *dht11_decode(const uint8_t frame[DHT11_FRAME_BYTES], int32_t 
     return NULL;
 }
 
-static sensor_status_t dht11_init(sensor_t *sensor)
+static sensor_status_t dht11_configure_pin(sensor_dht11_t *dht)
 {
-    sensor_dht11_t *dht;
-
-    if (sensor == NULL || sensor->ctx == NULL) {
-        return SENSOR_ERR_INVALID_ARG;
-    }
-    dht = (sensor_dht11_t *)sensor->ctx;
-    if (!dht11_gpio_valid(dht->gpio_num)) {
-        return SENSOR_ERR_INVALID_ARG;
-    }
-
     const gpio_config_t config = {
         .pin_bit_mask = 1ULL << dht->gpio_num,
         .mode = GPIO_MODE_INPUT_OUTPUT_OD,
@@ -116,8 +108,32 @@ static sensor_status_t dht11_init(sensor_t *sensor)
     if (gpio_set_level((gpio_num_t)dht->gpio_num, 1) != ESP_OK || gpio_config(&config) != ESP_OK) {
         return SENSOR_ERR_INVALID_ARG;
     }
+    return SENSOR_OK;
+}
+
+static void dht11_release_line(gpio_num_t pin)
+{
+    (void)gpio_set_level(pin, 1);
+}
+
+static sensor_status_t dht11_init(sensor_t *sensor)
+{
+    sensor_dht11_t *dht;
+
+    if (sensor == NULL || sensor->ctx == NULL) {
+        return SENSOR_ERR_INVALID_ARG;
+    }
+    dht = (sensor_dht11_t *)sensor->ctx;
+    if (!dht11_gpio_valid(dht->gpio_num)) {
+        return SENSOR_ERR_INVALID_ARG;
+    }
+
+    if (dht11_configure_pin(dht) != SENSOR_OK) {
+        return SENSOR_ERR_INVALID_ARG;
+    }
 
     dht->next_sequence = 0;
+    dht->fail_streak = 0;
     dht->earliest_read_us = esp_timer_get_time() + (int64_t)SENSOR_DHT11_POWER_UP_MS * 1000;
     return SENSOR_OK;
 }
@@ -139,6 +155,7 @@ static sensor_status_t dht11_read(sensor_t *sensor, sensor_reading_t *out)
         return SENSOR_ERR_NOT_READY;
     }
     pin = (gpio_num_t)dht->gpio_num;
+    dht11_release_line(pin);
 
     if (gpio_get_level(pin) == 0) {
         error = "data line stuck low";
@@ -154,14 +171,26 @@ static sensor_status_t dht11_read(sensor_t *sensor, sensor_reading_t *out)
             error = dht11_decode(frame, &temperature, &humidity);
         }
     }
+    dht11_release_line(pin);
     dht->earliest_read_us = esp_timer_get_time() + (int64_t)SENSOR_DHT11_MIN_INTERVAL_MS * 1000;
 
     if (error != NULL) {
-        ESP_LOGW(TAG, "GPIO%d: %s (frame %02x %02x %02x %02x %02x)", dht->gpio_num, error,
-                 frame[0], frame[1], frame[2], frame[3], frame[4]);
+        dht->fail_streak++;
+        if (dht->fail_streak >= DHT11_RECOVER_AFTER_FAILURES) {
+            (void)dht11_configure_pin(dht);
+        }
+        if (dht->fail_streak == 1 || (dht->fail_streak % DHT11_LOG_EVERY_FAILURES) == 0) {
+            ESP_LOGW(TAG, "GPIO%d: %s (frame %02x %02x %02x %02x %02x)", dht->gpio_num, error,
+                     frame[0], frame[1], frame[2], frame[3], frame[4]);
+        }
         return SENSOR_ERR_READ_FAILED;
     }
 
+    if (dht->fail_streak > 0) {
+        ESP_LOGI(TAG, "GPIO%d: recovered after %lu failed read(s)", dht->gpio_num,
+                 (unsigned long)dht->fail_streak);
+    }
+    dht->fail_streak = 0;
     out->name = sensor->name;
     out->sequence = dht->next_sequence++;
     out->count = 2;
@@ -186,6 +215,7 @@ sensor_status_t sensor_dht11_bind(sensor_dht11_t *dht, sensor_t *sensor, int gpi
 
     dht->gpio_num = gpio_num;
     dht->next_sequence = 0;
+    dht->fail_streak = 0;
     dht->earliest_read_us = 0;
     sensor->name = SENSOR_DHT11_NAME;
     sensor->ops = &s_dht11_ops;

@@ -1,22 +1,27 @@
 # Testing
 
-Firmware 0.3.0 has portable sensor and display logic, peripheral drivers, and two FreeRTOS tasks. Host tests run that code against stubs. They do not run real FreeRTOS, ESP-IDF logging, or hardware. Hardware observation is a separate result, recorded in [bring-up.md](bring-up.md).
+Firmware 0.4.0 has portable sensor, discovery, and display logic, peripheral drivers, and three FreeRTOS tasks. Host tests run that code against stubs. They do not run real FreeRTOS, ESP-IDF logging, the Wi-Fi driver, or hardware. Hardware observation is a separate result, recorded in [bring-up.md](bring-up.md).
+
+Host tests, compilation, serial logs, framebuffer previews, and looking at the physical panel are separate checks. A host test or a preview does not prove that the OLED looks correct on the desk.
 
 ## Host tests
 
-`./scripts/firmware-host-test.sh` builds seven suites in `firmware/host_test/` with the host C compiler and `-Wall -Wextra -Werror -Wpedantic`. Drivers and the poller are compiled unmodified against the stubs in `firmware/host_test/stubs/`.
+`./scripts/firmware-host-test.sh` builds eight suites in `firmware/host_test/` with the host C compiler and `-Wall -Wextra -Werror -Wpedantic`. Drivers and the poller are compiled unmodified against the stubs in `firmware/host_test/stubs/`.
 
 | Suite | Coverage |
 |---|---|
 | `test_sensor` | Sensor API contracts, simulated sensor, sequence wrap, error paths, and recovery |
 | `test_sensor_light` | Input-only setup, raw levels, and error paths. Its GPIO stub omits output calls. |
 | `test_measurements` | Measurement validation, formatting, light polarity on screen, and layout |
-| `test_sensor_dht11` | Decoding, timing limits, timeouts, checksum and range errors, using a simulated waveform |
+| `test_wifi_discovery` | SSID sanitizing, truncation, hidden names, strongest-access-point selection, equal RSSI, bounds, and state names |
+| `test_sensor_dht11` | Decoding, timing limits, timeouts, checksum and range errors, stuck-low detection, line release, pin reconfigure after three failures, and recovery, using a simulated waveform |
 | `test_oled` | Address discovery, profiles, partial updates, timed maintenance, and recovery |
-| `test_sensor_poll` | Per-sensor schedules, failure isolation, initialization retry, and a missed deadline |
-| `test_screens` | Screen transitions, animation timing, frame boundaries, clock wraparound, and restoring readings |
+| `test_sensor_poll` | Per-sensor schedules, failure isolation, consecutive-failure counts, initialization retry, recovery, and a missed deadline |
+| `test_screens` | Startup timing from the first successful flush, scan and results transitions, layout bounds, native 5x7 values, connection-state rendering, sensor recovery, and the absence of the old periodic cat |
 
-The display task wrapper in `screen_task.c` and `app_main.c` have no host tests. Host tests do not prove real GPIO, I2C, or FreeRTOS behavior, and the firmware image has no fault-injection path.
+The display task wrapper in `screen_task.c`, `wifi_scan.c`, and `app_main.c` have no host tests. Host tests do not prove real GPIO, I2C, FreeRTOS, or radio behavior, and the firmware image has no fault-injection path.
+
+DHT11 host tests use a simulated waveform and a GPIO stub. They show that the driver recovery path runs. They do not show that the physical sensor recovers.
 
 ### Sanitizers
 
@@ -28,15 +33,33 @@ chmod +x /tmp/san-cc
 CC=/tmp/san-cc ./scripts/firmware-host-test.sh
 ```
 
+## Framebuffer previews
+
+Host rendering can write PBM framebuffers and enlarged nearest-neighbor images for review. A dual-color preview paints the yellow and blue bands as a visual aid. Generated previews stay outside the repository. They are not committed and they are not a substitute for looking at the panel.
+
 ## Build and CI
 
 `./scripts/firmware-build.sh` configures target `esp32` when needed, builds, and prints `idf.py size` and `idf.py partition-table`. Run it a second time to confirm the build is incremental and does not call `idf.py set-target` again.
 
 The GitHub Actions workflow defines a compile check on the pinned `v5.5.7` image and a separate host-test job on `ubuntu-24.04`. Defining those jobs is not a record that GitHub Actions has executed them. A green local build is not a CI result. A green CI job is not evidence that the firmware has been flashed, that the device has booted, or that runtime behavior has been verified. Record a particular run in the pull request, not in this document.
 
+## Automatic hardware workflow
+
+After a successful firmware implementation, the local workflow is:
+
+1. Run `./scripts/firmware-host-test.sh`.
+2. Build with `./scripts/firmware-build.sh`.
+3. Confirm that the image fits the factory partition.
+4. Verify the connected ESP32.
+5. Flash without a full chip erase or NVS erase.
+6. Capture serial logs at 115200 baud.
+7. Close the serial monitor and confirm that the port is released.
+
+Stop before flashing if tests fail, the build fails, the image does not fit, or the expected device cannot be verified. Serial logs do not show what the OLED looks like.
+
 ## Emulation
 
-QEMU, when used, is emulation. Firmware 0.3.0 has not been run in QEMU, and this project has no emulated model of its peripherals. A bounded QEMU session showed the 0.2.0 startup lines and simulated `sim0` readings, including the transition from sequence 9 value 1009 to sequence 10 value 1000. It is not hardware validation.
+QEMU, when used, is emulation. Firmware 0.3.0 and 0.4.0 have not been run in QEMU, and this project has no emulated model of its peripherals. A bounded QEMU session showed the 0.2.0 startup lines and simulated `sim0` readings, including the transition from sequence 9 value 1009 to sequence 10 value 1000. It is not hardware validation.
 
 ## Hardware validation
 
@@ -52,6 +75,8 @@ These Phase 2 results are bounded observations on one USB-connected ESP32-D0WD-V
 
 Phase 3 local validation ran firmware 0.3.0 on the assembled prototype. A 65-second capture covered three animation cycles with uninterrupted sensor polling, and the maintainer visually confirmed the display, the animation, and the light polarity. Details are in [bring-up.md](bring-up.md#observed-results).
 
+Phase 4 local validation ran firmware 0.4.0 on the assembled prototype. A 125-second capture recorded one Wi-Fi scan, uninterrupted sensor polling, and one recovered OLED transfer error. The maintainer visually approved the latest OLED interface on physical hardware during development. That visual approval is separate from the serial capture. Details are in [bring-up.md](bring-up.md).
+
 ## Later layers
 
 | Layer | When it starts | What it needs |
@@ -62,14 +87,15 @@ Phase 3 local validation ran firmware 0.3.0 on the assembled prototype. A 65-sec
 
 ## Limits
 
-Do not claim runtime behavior from a compile, host tests, QEMU, or a successful flash. A flash-size error log means boot reached `app_main`, but flash size was not verified.
+Do not claim runtime behavior from a compile, host tests, QEMU, a framebuffer preview, or a successful flash. A flash-size error log means boot reached `app_main`, but flash size was not verified.
 
-Not yet verified for firmware 0.3.0:
+Not yet verified for firmware 0.4.0 unless a later bring-up section records them:
 
 - DHT11 accuracy and response to a controlled change.
-- Peripheral failure recovery and missed-deadline handling on hardware. Both are covered only by host tests.
+- Physical DHT11 failure and recovery.
 - Task stack margins.
 - QEMU emulation.
-- Long-term stability. Observed runtime windows are about one minute.
+- Long-term stability.
+- Actual Wi-Fi association, which this firmware does not implement.
 
 CI results are recorded on the pull request.

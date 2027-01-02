@@ -25,6 +25,7 @@ static int g_critical_entries;
 static int g_starts;
 static gpio_config_t g_config;
 static esp_err_t g_config_result;
+static int g_configs;
 static sensor_dht11_t g_dht;
 static sensor_t g_sensor;
 
@@ -36,6 +37,7 @@ void stub_exit_critical(void) { g_critical--; }
 esp_err_t gpio_config(const gpio_config_t *config)
 {
     g_config = *config;
+    g_configs++;
     return g_config_result;
 }
 
@@ -112,7 +114,7 @@ static void setup(void)
     g_now = 1000;
     g_wave_start = -1;
     g_driven_low = g_stuck_low = false;
-    g_starts = g_critical = g_critical_entries = 0;
+    g_starts = g_critical = g_critical_entries = g_configs = 0;
     g_config_result = ESP_OK;
     set_good(45, 0, 23, 0);
     CHECK(sensor_dht11_bind(&g_dht, &g_sensor, BOARD_DHT11_GPIO) == SENSOR_OK);
@@ -222,11 +224,41 @@ static void test_failures(void)
     expect_values(230, 450, 0);
 }
 
+static void test_recovery(void)
+{
+    sensor_reading_t r;
+    int configs;
+
+    setup();
+    g_stuck_low = true;
+    expect_failure();
+    CHECK(g_sensor.ready);
+    g_stuck_low = false;
+    set_good(45, 0, 23, 0);
+    expect_values(230, 450, 0);
+
+    setup();
+    g_respond = false;
+    expect_failure();
+    expect_failure();
+    configs = g_configs;
+    expect_failure();
+    CHECK(g_configs == configs + 1);
+    CHECK(g_sensor.ready);
+    set_good(61, 4, 27, 8);
+    expect_values(278, 614, 0);
+    CHECK(sensor_read(&g_sensor, &r) == SENSOR_OK);
+    CHECK(r.sequence == 1);
+    /* Recovery does not shorten the sampling interval. */
+    CHECK(sensor_read(&g_sensor, &r) == SENSOR_ERR_NOT_READY);
+}
+
 int main(void)
 {
     test_bind_and_init();
     test_timing_limits();
     test_decode();
     test_failures();
+    test_recovery();
     return check_result("DHT11");
 }
