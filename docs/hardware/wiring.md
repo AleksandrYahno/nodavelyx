@@ -1,6 +1,6 @@
 # Prototype wiring
 
-This page describes the assembled JARVIS prototype used with firmware 0.3.0. The firmware pin assignments live in [`firmware/components/board/include/board.h`](../../firmware/components/board/include/board.h). Update both together.
+This page describes the assembled JARVIS prototype used with firmware 0.3.0 and 0.4.0. The firmware pin assignments live in [`firmware/components/board/include/board.h`](../../firmware/components/board/include/board.h). Update both together.
 
 ![Wiring diagram of the ESP32 connected to the OLED, DHT11, and light sensor](wiring.svg)
 
@@ -44,6 +44,8 @@ An ESP32-WROOM-32 development board. The chip identifies as ESP32-D0WD-V3, revis
 
 - I2C address: `0x3C`, found by the bus scan at boot. The firmware accepts a single device at `0x3C` or `0x3D`.
 - Profile: SSD1306-compatible, 128x64 pixels. The profile was confirmed visually.
+- The glass is dual-color. Rows 0–15 appear yellow and rows 16–63 appear blue. Firmware writes a monochrome framebuffer and cannot change those colors.
+- Firmware 0.4.0 uses the yellow band as the system header and the blue band as content.
 - The exact controller chip was not identified, because it cannot be read reliably over I2C.
 - The connections on this prototype are temporary and unsoldered.
 

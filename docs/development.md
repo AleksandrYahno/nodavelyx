@@ -55,4 +55,4 @@ The monitor runs at 115200 baud. Exit with `Ctrl+]`.
 ./scripts/firmware-host-test.sh
 ```
 
-The script needs only a C11 compiler and honors `CC`. See [testing.md](testing.md) for coverage and sanitizer runs.
+The script needs only a C11 compiler and honors `CC`. See [testing.md](testing.md) for coverage, sanitizer runs, framebuffer previews, and the automatic hardware workflow.

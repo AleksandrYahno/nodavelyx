@@ -15,8 +15,9 @@
  * be multiples of SENSOR_POLL_PERIOD_MS.
  *
  * Sensors must be bound and must remain valid for the firmware lifetime. A
- * sensor that is not ready is initialized again at its next turn. A failure
- * of one sensor is logged and does not stop the others.
+ * sensor that is not ready is initialized again at its next turn. A failed
+ * read is retried on the sensor's schedule. A successful read restores the
+ * published state. A failure of one sensor does not stop the others.
  *
  * If on_cycle is not NULL, it runs in the poller task after every cycle with
  * one state per sensor, in configuration order. It must not block for long.

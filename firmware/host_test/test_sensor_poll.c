@@ -11,6 +11,11 @@ static int g_missed;
 static BaseType_t g_create = pdPASS;
 
 TickType_t xTaskGetTickCount(void) { return 0; }
+unsigned uxTaskGetStackHighWaterMark(void *task)
+{
+    (void)task;
+    return 1024;
+}
 
 BaseType_t xTaskDelayUntil(TickType_t *wake, TickType_t period)
 {
@@ -69,6 +74,7 @@ static void on_cycle(const sensor_state_t *states, size_t count, void *ctx)
     }
     g_cycles++;
     g_fast.result = g_cycles == 3 ? SENSOR_ERR_NOT_READY : SENSOR_OK;
+    g_bad.result = g_cycles >= 5 ? SENSOR_OK : SENSOR_ERR_READ_FAILED;
 }
 
 int main(void)
@@ -100,8 +106,14 @@ int main(void)
     CHECK(g_fast.reads == 8 && g_bad.reads == 8);
     CHECK(g_seen[0][0].polled && g_seen[0][0].status == SENSOR_OK);
     CHECK(g_seen[0][2].polled && g_seen[0][2].status == SENSOR_ERR_READ_FAILED);
+    CHECK(g_seen[0][2].consecutive_failures == 1);
+    CHECK(g_seen[4][2].status == SENSOR_ERR_READ_FAILED && g_seen[4][2].consecutive_failures == 5);
+    /* A later valid reading restores the failed sensor without stopping the others. */
+    CHECK(g_seen[5][2].status == SENSOR_OK && g_seen[5][2].consecutive_failures == 0);
+    CHECK(g_seen[5][0].status == SENSOR_OK);
     /* A skipped read keeps the previous state. */
     CHECK(g_seen[3][0].status == SENSOR_OK && g_seen[3][0].reading.sequence == 3);
+    CHECK(g_seen[3][0].consecutive_failures == 0);
     /* Delayed start, failed init, then retry on the next turn. */
     CHECK(!g_seen[1][1].polled);
     CHECK(g_seen[2][1].polled && g_seen[2][1].status == SENSOR_ERR_INVALID_ARG);

@@ -2,10 +2,12 @@
 
 #include <stddef.h>
 
+#include "cat_animation.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "wifi_scan.h"
 
 #define SCREEN_TASK_STACK_SIZE 4096
 /* Below the sensor poller so rendering never delays sampling. */
@@ -27,22 +29,60 @@ static uint32_t now_ms(void)
 static void screen_task(void *arg)
 {
     static screen_snapshot_t snapshot;
-    screen_id_t shown = SCREEN_DASHBOARD;
+    bool shown_valid = false;
+    bool logged_stack = false;
+    screen_id_t shown = SCREEN_BOOTING;
+    const char *shown_status = CAT_STATUS_BOOTING;
 
     (void)arg;
     for (;;) {
         portENTER_CRITICAL(&s_lock);
         snapshot = s_shared;
         portEXIT_CRITICAL(&s_lock);
+        wifi_scan_get_snapshot(&snapshot.wifi);
 
         uint32_t start = now_ms();
         uint32_t wait_ms = screen_manager_step(&s_manager, &s_oled->canvas, &snapshot, start);
-        if (s_manager.screen != shown) {
+        if (!shown_valid || s_manager.screen != shown || s_manager.status != shown_status) {
+            shown_valid = true;
             shown = s_manager.screen;
-            ESP_LOGI(TAG, "Showing %s", shown == SCREEN_CAT ? "cat animation" : "dashboard");
+            shown_status = s_manager.status;
+            switch (shown) {
+            case SCREEN_BOOTING:
+                ESP_LOGI(TAG, "Showing loader: %s", CAT_STATUS_BOOTING);
+                break;
+            case SCREEN_WIFI_SCAN:
+                ESP_LOGI(TAG, "Showing loader: %s", CAT_STATUS_SCANNING_WIFI);
+                break;
+            case SCREEN_WIFI_RESULTS:
+                ESP_LOGI(TAG, "Showing Wi-Fi results");
+                break;
+            case SCREEN_WIFI_FAILED:
+                ESP_LOGI(TAG, "Showing scan failed");
+                break;
+            case SCREEN_LOADER:
+                ESP_LOGI(TAG, "Showing loader: %s", shown_status != NULL ? shown_status : CAT_STATUS_RETRYING);
+                break;
+            case SCREEN_DASHBOARD:
+            default:
+                if (shown_status != NULL) {
+                    ESP_LOGI(TAG, "Showing dashboard: %s", shown_status);
+                } else {
+                    ESP_LOGI(TAG, "Showing dashboard");
+                }
+                break;
+            }
         }
         /* The driver logs failures and retries on its own. */
-        (void)oled_flush(s_oled, start);
+        uint32_t flush_ms = now_ms();
+        bool flushed = oled_flush(s_oled, flush_ms) == ESP_OK;
+        screen_manager_note_flush(&s_manager, now_ms(), flushed);
+
+        if (!logged_stack && s_manager.startup_complete) {
+            logged_stack = true;
+            ESP_LOGI(TAG, "Display task stack high-water mark: %u bytes",
+                     (unsigned)uxTaskGetStackHighWaterMark(NULL));
+        }
 
         uint32_t spent = now_ms() - start;
         wait_ms = spent < wait_ms ? wait_ms - spent : 0;

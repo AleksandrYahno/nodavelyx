@@ -56,6 +56,7 @@ typedef struct {
     const char *name;
     bool polled;
     sensor_status_t status;
+    uint32_t consecutive_failures;
     sensor_reading_t reading;
 } sensor_state_t;
 

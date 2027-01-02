@@ -1,0 +1,35 @@
+---
+description: Firmware implementation, validation, and automatic hardware flash workflow
+alwaysApply: true
+---
+
+# Firmware workflow
+
+After a successful firmware implementation, flashing the connected ESP32 is approved. Do not wait for a separate flash approval.
+
+For every firmware implementation task:
+
+1. Implement the requested changes.
+2. Run `./scripts/firmware-host-test.sh`.
+3. Build with `./scripts/firmware-build.sh`.
+4. Verify that the image fits the factory partition.
+5. Verify the expected connected ESP32. Select the serial device from `NODAVELYX_SERIAL_PORT` when that variable is set; otherwise identify the connected adapter. The previously used device was `/dev/cu.usbserial-A5069RR4`. Device identity must still be checked before flashing.
+6. Flash without a full chip erase or NVS erase.
+7. Capture serial logs at 115200 baud and verify boot and runtime behavior.
+8. Close the serial monitor gracefully.
+9. Report the results.
+
+Stop before flashing if tests fail, the build fails, partition capacity is insufficient, or the expected device cannot be verified.
+
+Do not infer physical OLED appearance from serial logs.
+
+Read-only investigation tasks do not flash.
+
+Keep these restrictions unless the maintainer explicitly overrides them:
+
+- No commits, pushes, branches, or pull requests.
+- No documentation updates.
+- No firmware version changes.
+- No partition or flash-size changes.
+- No full flash erase or NVS erase.
+- No unrelated automatic fixes.

@@ -85,12 +85,13 @@ static void test_screen(void)
     CHECK(light_is(&light, 0, "DARK"));
     CHECK(light.reading.measurements[0].value == 0);
     CHECK(light_is(NULL, 1, "N/A"));
-    CHECK(light_is(&climate, 1, "ERR"));
+    CHECK(light_is(&climate, 1, "--"));
     light.polled = false;
     CHECK(light_is(&light, 1, "--"));
     light.polled = true;
     climate.status = SENSOR_ERR_READ_FAILED;
-    CHECK(shown_is(&climate, SENSOR_QUANTITY_TEMPERATURE, "ERR"));
+    CHECK(shown_is(&climate, SENSOR_QUANTITY_TEMPERATURE, "--"));
+    CHECK(shown_is(&climate, SENSOR_QUANTITY_HUMIDITY, "--"));
 
     climate.status = SENSOR_OK;
     climate.reading.measurements[0].value = -200;
@@ -99,18 +100,35 @@ static void test_screen(void)
         int lit = 0;
         oled_canvas_init(&c, 128, h);
         status_screen_config_t cfg = {BOARD_LIGHT_SENSOR_DARK_LEVEL, false};
-        status_screen_draw(&c, &cfg, &climate, &light);
+        status_screen_draw(&c, &cfg, &climate, &light, NULL, NULL);
         for (int y = 0; y < h; y++) {
             for (int x = 0; x < 128; x++) {
                 if (oled_canvas_get(&c, x, y)) {
                     lit++;
-                    CHECK(x > 1 && y > 1 && x < 126 && y < h - 2);
+                    CHECK(y < h);
+                    if (h >= 64 && y == OLED_UI_HEADER_RULE_Y) {
+                        CHECK(x >= 0 && x < 128);
+                    } else {
+                        CHECK(x > 1 && x < 126 && y > 1 && y < h - 2);
+                    }
                 }
             }
         }
         CHECK(lit > 100);
+        if (h >= 64) {
+            CHECK(oled_canvas_get(&c, 0, OLED_UI_HEADER_RULE_Y));
+            {
+                int header_lit = 0;
+                for (int y = 0; y < OLED_UI_HEADER_HEIGHT; y++) {
+                    for (int x = 0; x < 128; x++) {
+                        header_lit += oled_canvas_get(&c, x, y);
+                    }
+                }
+                CHECK(header_lit > 20);
+            }
+        }
         cfg.show_border = true;
-        status_screen_draw(&c, &cfg, &climate, &light);
+        status_screen_draw(&c, &cfg, &climate, &light, NULL, NULL);
         CHECK(oled_canvas_get(&c, 0, 0));
     }
 }

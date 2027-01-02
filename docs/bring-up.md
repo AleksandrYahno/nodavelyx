@@ -2,7 +2,7 @@
 
 This document records the completed hardware sessions and keeps the checklists used for them. It does not assume that every ESP32 module has the same flash capacity or pinout.
 
-The first session used firmware 0.1.0. Annotated tag `firmware-0.1.0` is published and peels to commit `5450a447179b99f91fbdd1eba2277dcefbdcd88b`. Check out that commit or the published tag before rebuilding the first-session image. Firmware 0.2.0 was validated on the same board after the 0.1.0 session. Keep the original six expected startup diagnostics below. Later polling logs are additional 0.2.0 evidence. Firmware 0.3.0 peripheral checks are in [Prototype peripherals](#prototype-peripherals-firmware-030).
+The first session used firmware 0.1.0. Annotated tag `firmware-0.1.0` is published and peels to commit `5450a447179b99f91fbdd1eba2277dcefbdcd88b`. Check out that commit or the published tag before rebuilding the first-session image. Firmware 0.2.0 was validated on the same board after the 0.1.0 session. Keep the original six expected startup diagnostics below. Later polling logs are additional 0.2.0 evidence. Firmware 0.3.0 peripheral checks are in [Prototype peripherals](#prototype-peripherals-firmware-030). Firmware 0.4.0 discovery checks are in [Wi-Fi discovery and OLED interface](#wi-fi-discovery-and-oled-interface-firmware-040).
 
 Keep these results separate:
 
@@ -78,7 +78,7 @@ During that clean capture, no deadline-miss warning, panic, watchdog reset, brow
 ## Known limitations
 
 - Physical flash capacity is 4 MB. Firmware remains configured for 2 MB. The corresponding boot warning is expected.
-- Firmware 0.3.0 limitations are listed under [Remaining limitations](#remaining-limitations).
+- Firmware 0.3.0 and 0.4.0 limitations are listed under [Remaining limitations](#remaining-limitations).
 - FreeRTOS error paths and missed-deadline handling are covered only by host tests. Stack margins remain unverified.
 - Runtime observations are bounded tests. They are not long-term reliability guarantees.
 - Local ESP-IDF differs from the pinned CI environment. See [development.md](development.md).
@@ -160,7 +160,7 @@ Flash size: <bytes> bytes
 
 Record the logged ESP-IDF version, core count, silicon revision, and flash size. Do not assume a core count or revision. The ESP-IDF line must match the SDK that produced the flashed image. On the current maintainer machine, a local build may append `-dirty` to that version string.
 
-Firmware 0.2.0 uses the same six lines with application version `0.2.0`, then starts simulated polling. Firmware 0.3.0 reports `0.3.0` and starts the physical peripherals.
+Firmware 0.2.0 uses the same six lines with application version `0.2.0`, then starts simulated polling. Firmware 0.3.0 reports `0.3.0` and starts the physical peripherals. Firmware 0.4.0 reports `0.4.0`, starts the physical peripherals, and then starts one Wi-Fi scan.
 
 11. If the flash-size read fails, `app_main` logs this error and continues without aborting:
 
@@ -221,6 +221,48 @@ Phase 3 implementation and local hardware validation are complete. Wiring is doc
 - Runtime observations cover about one minute per capture.
 
 To return to the simulated-sensor baseline, build and flash firmware 0.2.0 from commit `b3641b4139678c99805a5a20bf61c881bf5b05c2`.
+
+## Wi-Fi discovery and OLED interface (firmware 0.4.0)
+
+Firmware 0.4.0 keeps the Phase 3 wiring and adds one Wi-Fi scan plus the current OLED layout. It does not join a network and does not store credentials. A completed scan is not a connection.
+
+### Checklist
+
+1. With USB disconnected, check each module's pin labels, its 3.3 V rating, and that no loose leads can short.
+2. Run `./scripts/firmware-host-test.sh` and `./scripts/firmware-build.sh`, then complete steps 4 to 8 of the checklist above. Do not erase the chip or NVS.
+3. Confirm the six startup diagnostics with `Application: nodavelyx 0.4.0`, followed by an initialization result for `OLED`, `light0`, and `dht0`.
+4. Confirm that the scan task starts, initializes station mode, logs `not connecting`, and finishes one scan. There must be no association or credential log.
+5. Confirm `light0` readings every second and `dht0` attempts every two seconds. Record successes and failures separately. A failed DHT11 read is not a successful recovery.
+6. Confirm that the display task logs the boot loader, then scan or results, then the dashboard.
+7. OLED appearance is a visual check. Serial logs do not show pixel layout, colors, or animation quality.
+
+### Observed results
+
+- Host tests passed, and the local ESP-IDF `release/v5.5` build at `b5544a6f128` produced firmware 0.4.0. The application binary is 804960 bytes, and 23% of the factory partition is free. The partition table is unchanged.
+- The connected board identified as ESP32-D0WD-V3 revision 3.1 with 4 MB of detected flash. Flashing succeeded with verified image hashes and without a full chip erase or NVS erase.
+- A 125-second capture recorded `Application: nodavelyx 0.4.0`, OLED initialization at `0x3C`, `light0` and `dht0` initialization, one station-mode scan that logged `not connecting`, and a completed scan of 6 access points in 2420 ms. Nearby SSIDs appeared in the serial log and are omitted here.
+- The display task logged the scanning loader, the results screen, and the dashboard. Serial logs do not show the physical OLED appearance. The maintainer visually approved the latest OLED interface on hardware during development.
+- The capture recorded 125 consecutive `light0` readings at 1000 ms intervals and 62 consecutive `dht0` readings at 2000 ms intervals. DHT11 values were 25.8 to 26.2 C and 40.0 to 42.0 % relative humidity. No failed DHT11 read appeared in this capture.
+- Free heap was 255536 bytes before Wi-Fi initialization and 211688 bytes after scan completion. Minimum free heap after the scan was 210988 bytes.
+- One OLED transfer failed at 86688 ms with `ESP_ERR_INVALID_STATE`. Sensor polling continued, and the driver accepted the panel again at 96798 ms.
+- No Wi-Fi connection attempt, missed poll deadline, brownout, watchdog event, panic, or unexpected reset appeared after the initial power-on boot. One serial fragment during Wi-Fi initialization was garbled in the capture; later lines remained readable.
+
+### Remaining limitations
+
+- Light polarity applies to this module only. The switching threshold is fixed by the module, and the one-second poll can miss brief changes. A disconnected or floating input still produces readings.
+- DHT11 accuracy was not compared with a reference, and its response to a controlled change in conditions was not tested.
+- Driver recovery logic and host tests are separate from a verified physical failure-and-recovery run.
+- Each DHT11 read masks interrupts on one core for about 5 ms. This can coincide with Wi-Fi activity.
+- The OLED controller and resolution cannot be detected over I2C. The visual check confirms compatibility with the SSD1306 128x64 profile and does not identify the exact chip.
+- Physical pixel colors are fixed by the dual-color glass.
+- The OLED wiring is temporary and unsoldered. After the first successful attach, recovery only looks for the display at the same address.
+- Both sensors share one task, so a slow read delays the other sensor within that cycle.
+- Wi-Fi discovery does not connect. After the one-shot scan the driver remains initialized.
+- Serial logs can include nearby SSIDs. Those names must not be copied into the repository.
+- The cat animation supports only 128x64 panels, and its frame timing follows the 10 ms FreeRTOS tick.
+- Peripheral failure handling and missed-deadline handling were exercised in host tests. Task stack margins were not measured.
+- `sensor_sim` is not included in the firmware image, and firmware 0.4.0 was not run in QEMU. CI results are recorded on the pull request.
+- Runtime observations are bounded captures.
 
 ## Maintainer environment observation
 
