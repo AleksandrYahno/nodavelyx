@@ -85,6 +85,8 @@ static void sensor_poll_task(void *arg)
     TickType_t last_wake = xTaskGetTickCount();
     const TickType_t period_ticks = pdMS_TO_TICKS(SENSOR_POLL_PERIOD_MS);
 
+    bool logged_stack = false;
+
     (void)arg;
     for (;;) {
         for (size_t i = 0; i < s_count; i++) {
@@ -98,6 +100,11 @@ static void sensor_poll_task(void *arg)
 
         if (s_on_cycle != NULL) {
             s_on_cycle(s_states, s_count, s_ctx);
+        }
+        if (!logged_stack) {
+            logged_stack = true;
+            ESP_LOGI(TAG, "Sensor poller stack high-water mark: %u bytes",
+                     (unsigned)uxTaskGetStackHighWaterMark(NULL));
         }
 
         if (xTaskDelayUntil(&last_wake, period_ticks) == pdFALSE) {

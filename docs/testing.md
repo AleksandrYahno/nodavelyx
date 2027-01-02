@@ -13,11 +13,11 @@ Host tests, compilation, serial logs, framebuffer previews, and looking at the p
 | `test_sensor` | Sensor API contracts, simulated sensor, sequence wrap, error paths, and recovery |
 | `test_sensor_light` | Input-only setup, raw levels, and error paths. Its GPIO stub omits output calls. |
 | `test_measurements` | Measurement validation, formatting, light polarity on screen, and layout |
-| `test_wifi_discovery` | SSID sanitizing, truncation, hidden names, strongest-access-point selection, equal RSSI, bounds, and state names |
+| `test_wifi_discovery` | SSID sanitizing, serial-log escaping, truncation, hidden names, strongest-access-point selection, equal RSSI, bounds, state names, and scan-result collection for successful, empty, partial, failed, and log-bounded cases |
 | `test_sensor_dht11` | Decoding, timing limits, timeouts, checksum and range errors, stuck-low detection, line release, pin reconfigure after three failures, and recovery, using a simulated waveform |
 | `test_oled` | Address discovery, profiles, partial updates, timed maintenance, and recovery |
 | `test_sensor_poll` | Per-sensor schedules, failure isolation, consecutive-failure counts, initialization retry, recovery, and a missed deadline |
-| `test_screens` | Startup timing from the first successful flush, scan and results transitions, layout bounds, native 5x7 values, connection-state rendering, sensor recovery, and the absence of the old periodic cat |
+| `test_screens` | Startup timing from the first successful flush, delayed and failed flushes, OLED-unavailable fallback, scan timeout from the boot frame, scan and results transitions, 128x64 and 128x32 layout bounds, native 5x7 values, connection-state rendering, sensor recovery, and the absence of the old periodic cat |
 
 The display task wrapper in `screen_task.c`, `wifi_scan.c`, and `app_main.c` have no host tests. Host tests do not prove real GPIO, I2C, FreeRTOS, or radio behavior, and the firmware image has no fault-injection path.
 
@@ -50,7 +50,7 @@ After a successful firmware implementation, the local workflow is:
 1. Run `./scripts/firmware-host-test.sh`.
 2. Build with `./scripts/firmware-build.sh`.
 3. Confirm that the image fits the factory partition.
-4. Verify the connected ESP32.
+4. Verify the connected ESP32. Select the serial device from `NODAVELYX_SERIAL_PORT` when that variable is set; otherwise identify the connected adapter. Device identity must still be checked before flashing.
 5. Flash without a full chip erase or NVS erase.
 6. Capture serial logs at 115200 baud.
 7. Close the serial monitor and confirm that the port is released.

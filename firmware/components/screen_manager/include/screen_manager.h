@@ -17,6 +17,12 @@
  * dashboard remains visible during normal operation. A compact cat overlay
  * marks a partial sensor failure without hiding valid readings.
  * Canvases other than 128x64 skip the full-screen cat.
+ *
+ * Results and scan-failure durations start after those screens are
+ * successfully flushed. If the OLED never accepts a frame,
+ * SCREEN_OLED_FALLBACK_MS bounds the wait so the dashboard stays reachable.
+ * Discovery is given SCREEN_WIFI_WAIT_MS from the first successful boot
+ * flush, or from init when the OLED is unavailable.
  */
 
 #define SCREEN_MAX_WAIT_MS 1000
@@ -25,6 +31,7 @@
 #define SCREEN_WIFI_RESULTS_MS 5000
 #define SCREEN_WIFI_FAILED_MS 1500
 #define SCREEN_WIFI_WAIT_MS 30000
+#define SCREEN_OLED_FALLBACK_MS 10000
 #define SCREEN_UNAVAILABLE_FAILURES 5
 #define SCREEN_INLINE_CAT_X 112
 #define SCREEN_INLINE_CAT_Y 55
@@ -53,9 +60,11 @@ typedef struct {
     uint32_t anim_start_ms;
     uint32_t boot_frame_ms;
     uint32_t phase_start_ms;
+    uint32_t phase_frame_ms;
     bool started;
     bool animating;
     bool boot_frame_seen;
+    bool phase_frame_seen;
     bool startup_complete;
     screen_id_t screen;
     unsigned frame;
@@ -65,8 +74,10 @@ typedef struct {
 void screen_manager_init(screen_manager_t *manager, const status_screen_config_t *config, uint32_t now_ms);
 
 /*
- * Records whether the last rendered frame reached the panel. The startup
- * timer starts at the first successful flush of the boot animation.
+ * Records whether the last rendered frame reached the panel. Pass the
+ * timestamp captured after the flush attempt. The startup timer starts at
+ * the first successful flush of the boot animation. Results and failure
+ * screens start their visibility timers the same way.
  */
 void screen_manager_note_flush(screen_manager_t *manager, uint32_t now_ms, bool ok);
 

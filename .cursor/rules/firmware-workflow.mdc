@@ -13,7 +13,7 @@ For every firmware implementation task:
 2. Run `./scripts/firmware-host-test.sh`.
 3. Build with `./scripts/firmware-build.sh`.
 4. Verify that the image fits the factory partition.
-5. Verify the expected connected ESP32, currently `/dev/cu.usbserial-A5069RR4`.
+5. Verify the expected connected ESP32. Select the serial device from `NODAVELYX_SERIAL_PORT` when that variable is set; otherwise identify the connected adapter. The previously used device was `/dev/cu.usbserial-A5069RR4`. Device identity must still be checked before flashing.
 6. Flash without a full chip erase or NVS erase.
 7. Capture serial logs at 115200 baud and verify boot and runtime behavior.
 8. Close the serial monitor gracefully.

@@ -328,7 +328,9 @@ void status_screen_draw_wifi_results(oled_canvas_t *canvas, const wifi_discovery
     uint16_t ap_count = wifi != NULL ? wifi->ap_count : 0;
     uint8_t shown = wifi != NULL ? wifi->top_count : 0;
     int header_y = canvas->height >= 64 ? OLED_UI_HEADER_TEXT_Y : 3;
-    int row0 = canvas->height >= 64 ? STATUS_WIFI_ROW0_Y : 16;
+    int row0 = canvas->height >= 64 ? STATUS_WIFI_ROW0_Y : STATUS_WIFI_COMPACT_ROW0_Y;
+    int row_step = canvas->height >= 64 ? STATUS_WIFI_ROW_STEP : STATUS_WIFI_COMPACT_ROW_STEP;
+    uint8_t max_rows = 0;
 
     oled_canvas_clear(canvas);
     oled_canvas_text(canvas, STATUS_SCREEN_MARGIN, header_y, 1, "WI-FI");
@@ -349,9 +351,13 @@ void status_screen_draw_wifi_results(oled_canvas_t *canvas, const wifi_discovery
     if (shown > WIFI_DISCOVERY_TOP_APS) {
         shown = WIFI_DISCOVERY_TOP_APS;
     }
+    while (max_rows < shown && row0 + (int)max_rows * row_step + OLED_FONT_HEIGHT <= canvas->height) {
+        max_rows++;
+    }
+    shown = max_rows;
     for (uint8_t i = 0; i < shown; i++) {
         char rssi[8];
-        int y = row0 + (int)i * STATUS_WIFI_ROW_STEP;
+        int y = row0 + (int)i * row_step;
         int rssi_w;
         int bars_w = STATUS_ICON_BARS_W + 3;
         int ssid_budget;

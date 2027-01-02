@@ -139,24 +139,24 @@ The display task copies that sensor snapshot, then copies the latest discovery s
 
 1. Publishes `INITIALIZING`.
 2. Initializes NVS. On failure it logs the error, does not erase NVS, publishes `FAILED`, and exits.
-3. Initializes netif, creates the default event loop, creates the default station interface, registers a Wi-Fi event handler, initializes the driver, stores configuration in RAM, sets station mode, and starts Wi-Fi.
+3. Initializes netif, creates the default event loop when needed, creates the station interface with checked `esp_netif_new()`, attach, and default-handler calls, registers a Wi-Fi event handler, initializes the driver, stores configuration in RAM, sets station mode, and starts Wi-Fi. It does not call `esp_netif_create_default_wifi_sta()`.
 4. Waits up to 5 seconds for station start, then starts one asynchronous scan with a 20 second completion timeout.
-5. Copies at most three strongest access points into the snapshot, logs up to 32 records, releases driver scan memory, unregisters the event handler, and deletes itself.
+5. Copies at most three strongest access points into the snapshot, logs up to 32 records with control and non-ASCII SSID bytes replaced, releases driver scan memory, unregisters the event handler, releases the scan event group, and deletes itself.
 
-The task never calls `esp_wifi_connect`, never reads or writes credentials, and never touches the OLED. After the task exits, the Wi-Fi driver, station interface, event loop, and event group remain allocated. A later connection feature could reuse that station interface. Discovery results must not be treated as association.
+The task never calls `esp_wifi_connect`, never reads or writes credentials, and never touches the OLED. Initialization failure unwinds only resources this task created, publishes `FAILED`, and does not stop the poller or display task. After a successful initialization the Wi-Fi driver, station interface, and default event loop remain allocated. The scan event group does not. A later connection feature could reuse that station interface. Discovery results must not be treated as association. A completed scan is published only when every reported access point was retrieved. Zero networks is success.
 
-Discovery states are `IDLE`, `INITIALIZING`, `SCANNING`, `COMPLETED`, and `FAILED`. The snapshot is owned by `wifi_scan` and copied out under a short critical section. SSIDs are copied, truncated to 32 characters, uppercased, and sanitized so unsupported bytes become `?`. Equal RSSI keeps the earlier access point ahead.
+Discovery states are `IDLE`, `INITIALIZING`, `SCANNING`, `COMPLETED`, and `FAILED`. The snapshot is owned by `wifi_scan` and copied out under a short critical section. SSIDs used on the OLED are copied, truncated to 32 characters, uppercased, and sanitized so unsupported bytes become `?`. Serial logs keep a bounded copy and replace control or non-ASCII bytes with `?`. Equal RSSI keeps the earlier access point ahead.
 
 ## Screens and animation
 
-`screen_manager.c` owns the screen lifecycle. Startup always shows the compact cat for 2000 ms after the first successful flush. Discovery screens follow, then the dashboard stays visible. Details and coordinates are in [oled.md](oled.md).
+`screen_manager.c` owns the screen lifecycle. Startup always shows the compact cat for 2000 ms after the first successful flush. Results and scan-failure durations also start after those screens are successfully flushed. If the OLED never accepts a frame, a 10000 ms fallback keeps startup moving. Discovery screens follow, then the dashboard stays visible. Details and coordinates are in [oled.md](oled.md).
 
 | Screen | When it is shown |
 |---|---|
 | Boot cat | From start until 2000 ms after the first successful flush |
 | Scan cat | After boot while discovery is initializing or scanning |
 | Results | After a completed scan, for 5000 ms |
-| Scan failure | After a failed scan or a 30000 ms wait, for 1500 ms |
+| Scan failure | After a failed scan or a 30000 ms wait from the first successful boot flush, for 1500 ms after that screen is flushed |
 | Dashboard | After startup, while at least one bound sensor has a usable reading |
 | Failure cat | After startup, when no bound sensor has a usable reading |
 

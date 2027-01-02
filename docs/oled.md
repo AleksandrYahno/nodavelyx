@@ -64,18 +64,18 @@ A partial failure keeps the readable measurements and replaces the footer with `
 
 ## Startup, scan, and results
 
-The boot cat stays on screen for 2000 ms after the first successful flush, even if sensors are already ready. The compact cat is original 32x20 artwork at `(48, 20)`, with 12 frames at 140 ms. The centered description at `y=43` is `STARTING` during boot, `SCANNING` during discovery, and `RETRYING` or `UNAVAILABLE` during complete sensor failure. A four-step activity indicator is at `y=55`.
+The boot cat stays on screen for 2000 ms after the first successful flush, even if sensors are already ready. The display task records that timestamp after `oled_flush()` returns success. The compact cat is original 32x20 artwork at `(48, 20)`, with 12 frames at 140 ms. The centered description at `y=43` is `STARTING` during boot, `SCANNING` during discovery, and `RETRYING` or `UNAVAILABLE` during complete sensor failure. A four-step activity indicator is at `y=55`.
 
 | Phase | Minimum time | What follows |
 |---|---|---|
 | Boot | 2000 ms from first successful flush | Scan, results, or scan failure, depending on discovery |
 | Scan | 1500 ms while discovery is busy | Results on success, failure screen on error or timeout |
-| Results | 5000 ms | Dashboard |
-| Scan failure | 1500 ms | Dashboard |
+| Results | 5000 ms from the first successful flush of that screen | Dashboard |
+| Scan failure | 1500 ms from the first successful flush of that screen | Dashboard |
 
-The scan screen does not invent a progress percentage. If discovery has not finished after 30000 ms from the first boot frame, the failure screen is shown and the dashboard still becomes reachable.
+The scan screen does not invent a progress percentage. If discovery has not finished after 30000 ms from the first successful boot flush, the failure screen is shown and the dashboard still becomes reachable. If the OLED never accepts a frame, the same 30000 ms bound starts at screen-manager init, and a 10000 ms fallback advances startup so the dashboard is not held forever.
 
-The results screen lists up to three strongest access points at `y=22`, `y=36`, and `y=50`. Each row shows the SSID, compact signal bars, and a right-aligned RSSI. An empty SSID is shown as `HIDDEN`. Names that do not fit are truncated. Zero networks show `NO NETWORKS`. The header count is the total number found, which can be larger than three.
+The 128x64 results screen lists up to three strongest access points at `y=22`, `y=36`, and `y=50`. Each row shows the SSID, compact signal bars, and a right-aligned RSSI. An empty SSID is shown as `HIDDEN`. Names that do not fit are truncated. Zero networks show `NO NETWORKS`. The header count is the total number found, which can be larger than three. On a 128x32 panel the same renderer uses a compact layout and draws only complete rows.
 
 ## Complete failure
 

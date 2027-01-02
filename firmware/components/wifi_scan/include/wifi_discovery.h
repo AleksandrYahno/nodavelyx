@@ -13,6 +13,8 @@
 #define WIFI_DISCOVERY_SSID_MAX 32
 #define WIFI_DISCOVERY_TOP_APS 3
 #define WIFI_DISCOVERY_SSID_DISPLAY_MAX 16
+#define WIFI_DISCOVERY_MAX_LOGGED_APS 32
+#define WIFI_DISCOVERY_LOG_SSID_MAX 32
 
 typedef enum {
     WIFI_DISCOVERY_IDLE = 0,
@@ -48,6 +50,13 @@ typedef struct {
 /* Copies src into dst, replacing unsupported characters and forcing a terminator. */
 void wifi_discovery_sanitize_ssid(char *dst, size_t dst_size, const char *src);
 
+/*
+ * Copies src into dst for serial logging. Control and non-ASCII bytes become
+ * '?'. Empty names become "(hidden)". The result is always terminated and
+ * never longer than WIFI_DISCOVERY_LOG_SSID_MAX characters.
+ */
+void wifi_discovery_log_ssid(char *dst, size_t dst_size, const char *src);
+
 /* Inserts ap into a strongest-first list of at most top_max entries. */
 void wifi_discovery_consider_ap(wifi_discovery_ap_t *top, uint8_t *top_count, uint8_t top_max,
                                 const wifi_discovery_ap_t *ap);
@@ -56,3 +65,33 @@ void wifi_discovery_consider_ap(wifi_discovery_ap_t *top, uint8_t *top_count, ui
 void wifi_discovery_format_ssid(char *dst, size_t dst_size, const char *ssid, size_t max_chars);
 
 const char *wifi_discovery_state_name(wifi_discovery_state_t state);
+
+/*
+ * Portable scan-result collector. Driver records are added one at a time.
+ * Zero networks is a successful scan. A retrieval error or a premature end
+ * of the AP list is a failure and must not be published as COMPLETED.
+ */
+typedef struct {
+    wifi_discovery_snapshot_t snapshot;
+    uint16_t expected;
+    uint16_t retrieved;
+    uint16_t logged;
+    bool failed;
+} wifi_discovery_collect_t;
+
+void wifi_discovery_collect_begin(wifi_discovery_collect_t *collect, uint16_t expected, uint32_t duration_ms);
+
+/*
+ * Records one successfully retrieved access point. Returns true when this
+ * record should be written to the serial log. Logging stays bounded even
+ * when more records are retrieved.
+ */
+bool wifi_discovery_collect_add(wifi_discovery_collect_t *collect, const char *raw_ssid, int8_t rssi,
+                                uint8_t channel);
+
+void wifi_discovery_collect_fail(wifi_discovery_collect_t *collect);
+
+/* Call after the AP list is exhausted or retrieval stopped. */
+void wifi_discovery_collect_end(wifi_discovery_collect_t *collect);
+
+bool wifi_discovery_collect_succeeded(const wifi_discovery_collect_t *collect);

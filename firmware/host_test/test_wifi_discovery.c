@@ -56,6 +56,98 @@ static void test_strongest_selection(void)
     CHECK(strcmp(top[2].ssid, "MID") == 0);
 }
 
+static void test_log_ssid(void)
+{
+    char logged[WIFI_DISCOVERY_LOG_SSID_MAX + 1];
+    char long_name[40];
+    char oled[WIFI_DISCOVERY_SSID_MAX + 1];
+
+    wifi_discovery_log_ssid(logged, sizeof(logged), "LAB\nNET\t1");
+    CHECK(strcmp(logged, "LAB?NET?1") == 0);
+    wifi_discovery_log_ssid(logged, sizeof(logged), "");
+    CHECK(strcmp(logged, "(hidden)") == 0);
+    wifi_discovery_log_ssid(logged, sizeof(logged), NULL);
+    CHECK(strcmp(logged, "(hidden)") == 0);
+    wifi_discovery_log_ssid(logged, sizeof(logged), "Cafe\xC3\xA9");
+    CHECK(strcmp(logged, "Cafe??") == 0);
+    memset(long_name, 'B', sizeof(long_name) - 1);
+    long_name[sizeof(long_name) - 1] = '\0';
+    wifi_discovery_log_ssid(logged, sizeof(logged), long_name);
+    CHECK(strlen(logged) == WIFI_DISCOVERY_LOG_SSID_MAX);
+    CHECK(logged[WIFI_DISCOVERY_LOG_SSID_MAX] == '\0');
+    wifi_discovery_sanitize_ssid(oled, sizeof(oled), "LAB\nNET");
+    CHECK(strcmp(oled, "LAB?NET") == 0);
+}
+
+static void add_named(wifi_discovery_collect_t *collect, const char *ssid, int rssi, uint8_t channel)
+{
+    (void)wifi_discovery_collect_add(collect, ssid, (int8_t)rssi, channel);
+}
+
+static void test_collect_success_and_empty(void)
+{
+    wifi_discovery_collect_t collect;
+
+    wifi_discovery_collect_begin(&collect, 0, 12);
+    wifi_discovery_collect_end(&collect);
+    CHECK(wifi_discovery_collect_succeeded(&collect));
+    CHECK(collect.snapshot.state == WIFI_DISCOVERY_COMPLETED);
+    CHECK(collect.snapshot.ap_count == 0);
+    CHECK(collect.retrieved == 0);
+    CHECK(collect.snapshot.top_count == 0);
+
+    wifi_discovery_collect_begin(&collect, 4, 40);
+    add_named(&collect, "WEAK", -80, 1);
+    add_named(&collect, "BEST", -40, 11);
+    add_named(&collect, "MID", -60, 6);
+    add_named(&collect, "LOW", -90, 3);
+    wifi_discovery_collect_end(&collect);
+    CHECK(wifi_discovery_collect_succeeded(&collect));
+    CHECK(collect.retrieved == 4);
+    CHECK(collect.logged == 4);
+    CHECK(collect.snapshot.top_count == 3);
+    CHECK(strcmp(collect.snapshot.top[0].ssid, "BEST") == 0);
+    CHECK(strcmp(collect.snapshot.top[1].ssid, "MID") == 0);
+    CHECK(strcmp(collect.snapshot.top[2].ssid, "WEAK") == 0);
+}
+
+static void test_collect_partial_failed_and_log_bound(void)
+{
+    wifi_discovery_collect_t collect;
+    unsigned i;
+    unsigned logged = 0;
+
+    wifi_discovery_collect_begin(&collect, 5, 20);
+    add_named(&collect, "ONE", -50, 1);
+    add_named(&collect, "TWO", -55, 6);
+    wifi_discovery_collect_end(&collect);
+    CHECK(!wifi_discovery_collect_succeeded(&collect));
+    CHECK(collect.snapshot.state == WIFI_DISCOVERY_FAILED);
+    CHECK(collect.retrieved == 2);
+    CHECK(collect.expected == 5);
+
+    wifi_discovery_collect_begin(&collect, 2, 20);
+    add_named(&collect, "ONE", -50, 1);
+    wifi_discovery_collect_fail(&collect);
+    wifi_discovery_collect_end(&collect);
+    CHECK(!wifi_discovery_collect_succeeded(&collect));
+    CHECK(collect.snapshot.state == WIFI_DISCOVERY_FAILED);
+    CHECK(collect.snapshot.error == WIFI_DISCOVERY_ERR_SCAN);
+
+    wifi_discovery_collect_begin(&collect, 40, 80);
+    for (i = 0; i < 40; i++) {
+        if (wifi_discovery_collect_add(&collect, "LAB", (int8_t)(-40 - (int)i), 1)) {
+            logged++;
+        }
+    }
+    wifi_discovery_collect_end(&collect);
+    CHECK(wifi_discovery_collect_succeeded(&collect));
+    CHECK(collect.retrieved == 40);
+    CHECK(collect.logged == WIFI_DISCOVERY_MAX_LOGGED_APS);
+    CHECK(logged == WIFI_DISCOVERY_MAX_LOGGED_APS);
+    CHECK(collect.snapshot.top_count == 3);
+}
+
 static void test_bounds_and_states(void)
 {
     char ssid[WIFI_DISCOVERY_SSID_MAX + 1];
@@ -88,7 +180,10 @@ static void test_bounds_and_states(void)
 int main(void)
 {
     test_sanitize_and_truncate();
+    test_log_ssid();
     test_strongest_selection();
+    test_collect_success_and_empty();
+    test_collect_partial_failed_and_log_bound();
     test_bounds_and_states();
     return check_result("Wi-Fi discovery");
 }

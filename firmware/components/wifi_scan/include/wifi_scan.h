@@ -15,8 +15,10 @@
  * wifi_scan_get_snapshot(). The Wi-Fi task never touches the OLED.
  *
  * A start failure is returned to the caller. Later Wi-Fi or scan failures are
- * logged by the scan task. In both cases the sensor poller and display task
- * keep running.
+ * logged by the scan task. Initialization uses checked ESP-IDF calls and does
+ * not abort the application. In both cases the sensor poller and display task
+ * keep running. After a successful initialization the Wi-Fi stack stays up;
+ * temporary scan resources are released when the task exits.
  *
  * Call wifi_scan_start() once from the startup context, after the display
  * and poller have been started. A second call returns ESP_ERR_INVALID_STATE.

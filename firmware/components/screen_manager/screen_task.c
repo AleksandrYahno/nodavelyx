@@ -29,6 +29,8 @@ static uint32_t now_ms(void)
 static void screen_task(void *arg)
 {
     static screen_snapshot_t snapshot;
+    bool shown_valid = false;
+    bool logged_stack = false;
     screen_id_t shown = SCREEN_BOOTING;
     const char *shown_status = CAT_STATUS_BOOTING;
 
@@ -41,7 +43,8 @@ static void screen_task(void *arg)
 
         uint32_t start = now_ms();
         uint32_t wait_ms = screen_manager_step(&s_manager, &s_oled->canvas, &snapshot, start);
-        if (s_manager.screen != shown || s_manager.status != shown_status) {
+        if (!shown_valid || s_manager.screen != shown || s_manager.status != shown_status) {
+            shown_valid = true;
             shown = s_manager.screen;
             shown_status = s_manager.status;
             switch (shown) {
@@ -71,7 +74,15 @@ static void screen_task(void *arg)
             }
         }
         /* The driver logs failures and retries on its own. */
-        screen_manager_note_flush(&s_manager, start, oled_flush(s_oled, start) == ESP_OK);
+        uint32_t flush_ms = now_ms();
+        bool flushed = oled_flush(s_oled, flush_ms) == ESP_OK;
+        screen_manager_note_flush(&s_manager, now_ms(), flushed);
+
+        if (!logged_stack && s_manager.startup_complete) {
+            logged_stack = true;
+            ESP_LOGI(TAG, "Display task stack high-water mark: %u bytes",
+                     (unsigned)uxTaskGetStackHighWaterMark(NULL));
+        }
 
         uint32_t spent = now_ms() - start;
         wait_ms = spent < wait_ms ? wait_ms - spent : 0;

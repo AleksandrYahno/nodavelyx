@@ -19,12 +19,16 @@ void screen_manager_init(screen_manager_t *manager, const status_screen_config_t
 
 void screen_manager_note_flush(screen_manager_t *manager, uint32_t now_ms, bool ok)
 {
-    if (manager == NULL || !ok || manager->boot_frame_seen) {
+    if (manager == NULL || !ok) {
         return;
     }
-    if (manager->screen == SCREEN_BOOTING) {
+    if (manager->screen == SCREEN_BOOTING && !manager->boot_frame_seen) {
         manager->boot_frame_seen = true;
         manager->boot_frame_ms = now_ms;
+    }
+    if (!manager->phase_frame_seen) {
+        manager->phase_frame_seen = true;
+        manager->phase_frame_ms = now_ms;
     }
 }
 
@@ -73,9 +77,46 @@ static void enter_screen(screen_manager_t *manager, screen_id_t screen, uint32_t
 {
     if (manager->screen != screen) {
         manager->phase_start_ms = now_ms;
+        manager->phase_frame_seen = false;
         manager->animating = false;
     }
     manager->screen = screen;
+}
+
+static uint32_t discovery_origin_ms(const screen_manager_t *manager)
+{
+    return manager->boot_frame_seen ? manager->boot_frame_ms : manager->start_ms;
+}
+
+static bool oled_fallback_due(const screen_manager_t *manager, uint32_t now_ms)
+{
+    return (now_ms - manager->start_ms) >= SCREEN_OLED_FALLBACK_MS;
+}
+
+static bool phase_visible_done(const screen_manager_t *manager, uint32_t now_ms, uint32_t duration_ms)
+{
+    if (manager->phase_frame_seen) {
+        return (now_ms - manager->phase_frame_ms) >= duration_ms;
+    }
+    return (now_ms - manager->phase_start_ms) >= SCREEN_OLED_FALLBACK_MS;
+}
+
+static uint32_t phase_wait_ms(const screen_manager_t *manager, uint32_t now_ms, uint32_t duration_ms)
+{
+    uint32_t elapsed;
+    uint32_t limit;
+
+    if (manager->phase_frame_seen) {
+        elapsed = now_ms - manager->phase_frame_ms;
+        limit = duration_ms;
+    } else {
+        elapsed = now_ms - manager->phase_start_ms;
+        limit = SCREEN_OLED_FALLBACK_MS;
+    }
+    if (elapsed >= limit) {
+        return 1;
+    }
+    return limit - elapsed;
 }
 
 static bool wifi_busy(wifi_discovery_state_t state)
@@ -163,10 +204,12 @@ static uint32_t advance_startup(screen_manager_t *manager, const screen_snapshot
     wifi_discovery_state_t wifi = snapshot->wifi.state;
     uint32_t boot_elapsed = manager->boot_frame_seen ? now_ms - manager->boot_frame_ms : 0;
     uint32_t phase_elapsed = now_ms - manager->phase_start_ms;
-    uint32_t wait_elapsed = manager->boot_frame_seen ? now_ms - manager->boot_frame_ms : 0;
+    uint32_t wait_elapsed = now_ms - discovery_origin_ms(manager);
+    bool boot_ready = manager->boot_frame_seen ? boot_elapsed >= SCREEN_BOOT_MS
+                                               : oled_fallback_due(manager, now_ms);
 
     if (!manager->startup_complete && manager->screen == SCREEN_BOOTING) {
-        if (!manager->boot_frame_seen || boot_elapsed < SCREEN_BOOT_MS) {
+        if (!boot_ready) {
             return 0;
         }
         if (wifi == WIFI_DISCOVERY_COMPLETED) {
@@ -189,7 +232,7 @@ static uint32_t advance_startup(screen_manager_t *manager, const screen_snapshot
             enter_screen(manager, SCREEN_WIFI_RESULTS, now_ms);
             return 1;
         }
-        if (wifi == WIFI_DISCOVERY_FAILED || phase_elapsed >= SCREEN_WIFI_WAIT_MS) {
+        if (wifi == WIFI_DISCOVERY_FAILED || wait_elapsed >= SCREEN_WIFI_WAIT_MS) {
             enter_screen(manager, SCREEN_WIFI_FAILED, now_ms);
             return 1;
         }
@@ -206,7 +249,7 @@ static uint32_t advance_startup(screen_manager_t *manager, const screen_snapshot
     }
 
     if (manager->screen == SCREEN_WIFI_RESULTS) {
-        if (phase_elapsed >= SCREEN_WIFI_RESULTS_MS) {
+        if (phase_visible_done(manager, now_ms, SCREEN_WIFI_RESULTS_MS)) {
             manager->startup_complete = true;
             enter_screen(manager, SCREEN_DASHBOARD, now_ms);
             return 1;
@@ -215,7 +258,7 @@ static uint32_t advance_startup(screen_manager_t *manager, const screen_snapshot
     }
 
     if (manager->screen == SCREEN_WIFI_FAILED) {
-        if (phase_elapsed >= SCREEN_WIFI_FAILED_MS) {
+        if (phase_visible_done(manager, now_ms, SCREEN_WIFI_FAILED_MS)) {
             manager->startup_complete = true;
             enter_screen(manager, SCREEN_DASHBOARD, now_ms);
             return 1;
@@ -257,14 +300,14 @@ uint32_t screen_manager_step(screen_manager_t *manager, oled_canvas_t *canvas,
             status_screen_draw_wifi_results(canvas, &snapshot->wifi);
             manager->animating = false;
             manager->status = "RESULTS";
-            wait_ms = SCREEN_WIFI_RESULTS_MS - (now_ms - manager->phase_start_ms);
+            wait_ms = phase_wait_ms(manager, now_ms, SCREEN_WIFI_RESULTS_MS);
             return min_u32(wait_ms == 0 ? 1 : wait_ms, SCREEN_MAX_WAIT_MS);
         }
         if (manager->screen == SCREEN_WIFI_FAILED) {
             status_screen_draw_scan_failed(canvas);
             manager->animating = false;
             manager->status = "SCAN FAILED";
-            wait_ms = SCREEN_WIFI_FAILED_MS - (now_ms - manager->phase_start_ms);
+            wait_ms = phase_wait_ms(manager, now_ms, SCREEN_WIFI_FAILED_MS);
             return min_u32(wait_ms == 0 ? 1 : wait_ms, SCREEN_MAX_WAIT_MS);
         }
     }

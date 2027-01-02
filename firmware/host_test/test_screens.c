@@ -590,6 +590,80 @@ static void test_connection_states(void)
     }
 }
 
+static void check_complete_rows(const oled_canvas_t *c, int row0, int step, int rows)
+{
+    int i;
+    for (i = 0; i < rows; i++) {
+        int y = row0 + i * step;
+        CHECK(y + OLED_FONT_HEIGHT <= c->height);
+        CHECK(glyph_span(c, 0, c->width, y, y + OLED_FONT_HEIGHT) == OLED_FONT_HEIGHT);
+    }
+}
+
+static void test_flush_timing_and_fallback(void)
+{
+    screen_manager_t m;
+    screen_snapshot_t s = snapshot_ok(200);
+    s.wifi.state = WIFI_DISCOVERY_COMPLETED;
+    s.wifi.ap_count = 2;
+
+    oled_canvas_init(&g_canvas, 128, 64);
+    screen_manager_init(&m, &s_cfg, 0);
+    screen_manager_step(&m, &g_canvas, &s, 0);
+    screen_manager_note_flush(&m, 40, false);
+    screen_manager_step(&m, &g_canvas, &s, 40 + SCREEN_BOOT_MS);
+    CHECK(m.screen == SCREEN_BOOTING);
+    CHECK(!m.boot_frame_seen);
+
+    screen_manager_note_flush(&m, 120, true);
+    screen_manager_step(&m, &g_canvas, &s, 120 + SCREEN_BOOT_MS - 1);
+    CHECK(m.screen == SCREEN_BOOTING);
+    screen_manager_step(&m, &g_canvas, &s, 120 + SCREEN_BOOT_MS);
+    CHECK(m.screen == SCREEN_WIFI_RESULTS);
+
+    /* Results duration starts only after a successful flush of that screen. */
+    screen_manager_note_flush(&m, 120 + SCREEN_BOOT_MS + 30, false);
+    screen_manager_step(&m, &g_canvas, &s, 120 + SCREEN_BOOT_MS + SCREEN_WIFI_RESULTS_MS);
+    CHECK(m.screen == SCREEN_WIFI_RESULTS);
+    screen_manager_note_flush(&m, 120 + SCREEN_BOOT_MS + 80, true);
+    screen_manager_step(&m, &g_canvas, &s, 120 + SCREEN_BOOT_MS + 80 + SCREEN_WIFI_RESULTS_MS - 1);
+    CHECK(m.screen == SCREEN_WIFI_RESULTS);
+    screen_manager_step(&m, &g_canvas, &s, 120 + SCREEN_BOOT_MS + 80 + SCREEN_WIFI_RESULTS_MS);
+    CHECK(m.startup_complete);
+
+    s = snapshot_waiting();
+    s.wifi.state = WIFI_DISCOVERY_SCANNING;
+    oled_canvas_init(&g_canvas, 128, 64);
+    screen_manager_init(&m, &s_cfg, 0);
+    screen_manager_step(&m, &g_canvas, &s, 0);
+    screen_manager_note_flush(&m, 0, false);
+    screen_manager_step(&m, &g_canvas, &s, SCREEN_OLED_FALLBACK_MS - 1);
+    CHECK(m.screen == SCREEN_BOOTING);
+    screen_manager_step(&m, &g_canvas, &s, SCREEN_OLED_FALLBACK_MS);
+    CHECK(m.screen == SCREEN_WIFI_SCAN);
+    screen_manager_step(&m, &g_canvas, &s, SCREEN_WIFI_WAIT_MS);
+    CHECK(m.screen == SCREEN_WIFI_FAILED);
+    screen_manager_step(&m, &g_canvas, &s, SCREEN_WIFI_WAIT_MS + SCREEN_OLED_FALLBACK_MS);
+    CHECK(m.startup_complete);
+}
+
+static void test_scan_timeout_from_boot_frame(void)
+{
+    screen_manager_t m;
+    screen_snapshot_t s = snapshot_ok(200);
+    s.wifi.state = WIFI_DISCOVERY_SCANNING;
+
+    oled_canvas_init(&g_canvas, 128, 64);
+    screen_manager_init(&m, &s_cfg, 0);
+    step_flush(&m, &s, 0);
+    step_flush(&m, &s, SCREEN_BOOT_MS);
+    CHECK(m.screen == SCREEN_WIFI_SCAN);
+    step_flush(&m, &s, SCREEN_WIFI_WAIT_MS - 1);
+    CHECK(m.screen == SCREEN_WIFI_SCAN);
+    step_flush(&m, &s, SCREEN_WIFI_WAIT_MS);
+    CHECK(m.screen == SCREEN_WIFI_FAILED);
+}
+
 static void test_small_panel(void)
 {
     screen_manager_t m;
@@ -599,6 +673,51 @@ static void test_small_panel(void)
     uint32_t wait = screen_manager_step(&m, &g_canvas, &s, 0);
     CHECK(m.screen == SCREEN_BOOTING);
     CHECK(wait >= 1 && wait <= SCREEN_MAX_WAIT_MS);
+}
+
+static void test_small_panel_wifi_results(void)
+{
+    wifi_discovery_snapshot_t wifi = {0};
+    int y;
+
+    oled_canvas_init(&g_canvas, 128, 32);
+    wifi.state = WIFI_DISCOVERY_COMPLETED;
+    status_screen_draw_wifi_results(&g_canvas, &wifi);
+    CHECK(lit(&g_canvas) > 10);
+    CHECK(glyph_span(&g_canvas, 0, 128, 20, 27) == OLED_FONT_HEIGHT);
+    for (y = 0; y < 32; y++) {
+        int x;
+        for (x = 0; x < 128; x++) {
+            if (oled_canvas_get(&g_canvas, x, y)) {
+                CHECK(y < 32);
+            }
+        }
+    }
+
+    wifi.ap_count = 1;
+    wifi.top_count = 1;
+    wifi.top[0] = (wifi_discovery_ap_t){.ssid = "LAB", .rssi = -42};
+    status_screen_draw_wifi_results(&g_canvas, &wifi);
+    check_complete_rows(&g_canvas, STATUS_WIFI_COMPACT_ROW0_Y, STATUS_WIFI_COMPACT_ROW_STEP, 1);
+    CHECK(glyph_span(&g_canvas, 0, 128, STATUS_WIFI_COMPACT_ROW0_Y + STATUS_WIFI_COMPACT_ROW_STEP,
+                     32) == 0);
+
+    wifi.ap_count = 5;
+    wifi.top_count = 3;
+    wifi.top[0] = (wifi_discovery_ap_t){.ssid = "LAB", .rssi = -42};
+    wifi.top[1] = (wifi_discovery_ap_t){.ssid = "HIDDEN", .rssi = -60};
+    wifi.top[2] = (wifi_discovery_ap_t){.ssid = "NET", .rssi = -70};
+    status_screen_draw_wifi_results(&g_canvas, &wifi);
+    check_complete_rows(&g_canvas, STATUS_WIFI_COMPACT_ROW0_Y, STATUS_WIFI_COMPACT_ROW_STEP, 2);
+    CHECK(STATUS_WIFI_COMPACT_ROW0_Y + 2 * STATUS_WIFI_COMPACT_ROW_STEP + OLED_FONT_HEIGHT > 32);
+    for (y = 0; y < 32; y++) {
+        int x;
+        for (x = 0; x < 128; x++) {
+            if (oled_canvas_get(&g_canvas, x, y)) {
+                CHECK(y < 32);
+            }
+        }
+    }
 }
 
 int main(void)
@@ -620,6 +739,9 @@ int main(void)
     test_dashboard_layout_boundaries();
     test_wifi_results_layout();
     test_connection_states();
+    test_flush_timing_and_fallback();
+    test_scan_timeout_from_boot_frame();
     test_small_panel();
+    test_small_panel_wifi_results();
     return check_result("screen and animation");
 }

@@ -11,6 +11,11 @@ static int g_missed;
 static BaseType_t g_create = pdPASS;
 
 TickType_t xTaskGetTickCount(void) { return 0; }
+unsigned uxTaskGetStackHighWaterMark(void *task)
+{
+    (void)task;
+    return 1024;
+}
 
 BaseType_t xTaskDelayUntil(TickType_t *wake, TickType_t period)
 {
