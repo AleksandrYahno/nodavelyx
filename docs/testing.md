@@ -13,7 +13,7 @@ Host tests, compilation, serial logs, framebuffer previews, and looking at the p
 | `test_sensor` | Sensor API contracts, simulated sensor, sequence wrap, error paths, and recovery |
 | `test_sensor_light` | Input-only setup, raw levels, and error paths. Its GPIO stub omits output calls. |
 | `test_measurements` | Measurement validation, formatting, light polarity on screen, and layout |
-| `test_wifi_discovery` | SSID sanitizing, serial-log escaping, truncation, hidden names, strongest-access-point selection, equal RSSI, bounds, state names, and scan-result collection for successful, empty, partial, failed, and log-bounded cases |
+| `test_wifi_discovery` | SSID sanitizing, serial-log escaping, truncation, hidden names, strongest-access-point selection, equal RSSI, bounds, state names, scan-result collection for successful, empty, partial, failed, and log-bounded cases, and the rule that the scan event group is released only after the handler cannot run or the event loop is destroyed |
 | `test_sensor_dht11` | Decoding, timing limits, timeouts, checksum and range errors, stuck-low detection, line release, pin reconfigure after three failures, and recovery, using a simulated waveform |
 | `test_oled` | Address discovery, profiles, partial updates, timed maintenance, and recovery |
 | `test_sensor_poll` | Per-sensor schedules, failure isolation, consecutive-failure counts, initialization retry, recovery, and a missed deadline |

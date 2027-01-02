@@ -148,6 +148,14 @@ static void test_collect_partial_failed_and_log_bound(void)
     CHECK(collect.snapshot.top_count == 3);
 }
 
+static void test_scan_event_release_policy(void)
+{
+    CHECK(wifi_discovery_may_release_scan_events(true, false));
+    CHECK(wifi_discovery_may_release_scan_events(false, true));
+    CHECK(wifi_discovery_may_release_scan_events(true, true));
+    CHECK(!wifi_discovery_may_release_scan_events(false, false));
+}
+
 static void test_bounds_and_states(void)
 {
     char ssid[WIFI_DISCOVERY_SSID_MAX + 1];
@@ -184,6 +192,7 @@ int main(void)
     test_strongest_selection();
     test_collect_success_and_empty();
     test_collect_partial_failed_and_log_bound();
+    test_scan_event_release_policy();
     test_bounds_and_states();
     return check_result("Wi-Fi discovery");
 }

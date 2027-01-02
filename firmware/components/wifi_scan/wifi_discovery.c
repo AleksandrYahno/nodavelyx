@@ -207,3 +207,8 @@ bool wifi_discovery_collect_succeeded(const wifi_discovery_collect_t *collect)
 {
     return collect != NULL && !collect->failed && collect->snapshot.state == WIFI_DISCOVERY_COMPLETED;
 }
+
+bool wifi_discovery_may_release_scan_events(bool handler_removed, bool event_loop_destroyed)
+{
+    return handler_removed || event_loop_destroyed;
+}

@@ -95,3 +95,11 @@ void wifi_discovery_collect_fail(wifi_discovery_collect_t *collect);
 void wifi_discovery_collect_end(wifi_discovery_collect_t *collect);
 
 bool wifi_discovery_collect_succeeded(const wifi_discovery_collect_t *collect);
+
+/*
+ * The scan event group may be deleted only when the Wi-Fi event handler
+ * cannot run. That is true when the handler was never registered or was
+ * safely unregistered, or when the event loop that would dispatch it has
+ * been destroyed.
+ */
+bool wifi_discovery_may_release_scan_events(bool handler_removed, bool event_loop_destroyed);

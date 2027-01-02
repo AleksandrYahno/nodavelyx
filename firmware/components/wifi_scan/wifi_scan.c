@@ -177,6 +177,19 @@ static void log_cleanup_error(const char *what, esp_err_t err)
     }
 }
 
+static bool handler_cannot_run(esp_err_t err)
+{
+    /*
+     * ESP-IDF 5.5 instance unregister must use the same base and ID as
+     * registration. WIFI_EVENT + ESP_EVENT_ANY_ID matches that registration.
+     * ESP_OK means the instance is gone; if another task was dispatching,
+     * unregister waited until that dispatch finished. ESP_ERR_NOT_FOUND
+     * means the instance is already absent. ESP_ERR_INVALID_STATE means the
+     * default loop is not present, so it cannot dispatch the handler.
+     */
+    return err == ESP_OK || err == ESP_ERR_NOT_FOUND || err == ESP_ERR_INVALID_STATE;
+}
+
 static bool unregister_scan_handler(wifi_stack_t *stack)
 {
     esp_err_t err;
@@ -186,9 +199,12 @@ static bool unregister_scan_handler(wifi_stack_t *stack)
     }
 
     err = esp_event_handler_instance_unregister(WIFI_EVENT, ESP_EVENT_ANY_ID, stack->handler);
-    log_cleanup_error("Wi-Fi event handler unregister", err);
-    if (err != ESP_OK) {
+    if (!handler_cannot_run(err)) {
+        log_cleanup_error("Wi-Fi event handler unregister", err);
         return false;
+    }
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "Wi-Fi event handler already inactive: %s", esp_err_to_name(err));
     }
     stack->handler_registered = false;
     stack->handler = NULL;
@@ -209,11 +225,13 @@ static void release_event_group(void)
     }
 }
 
-static void release_temporary_scan_resources(wifi_stack_t *stack)
+static void release_temporary_scan_resources(wifi_stack_t *stack, bool event_loop_destroyed)
 {
-    if (!unregister_scan_handler(stack)) {
-        /* Keep the event group so a late handler cannot touch freed memory. */
-        ESP_LOGW(TAG, "Leaving the scan event group allocated after unregister failure");
+    bool handler_removed = unregister_scan_handler(stack);
+
+    if (!wifi_discovery_may_release_scan_events(handler_removed, event_loop_destroyed)) {
+        /* Keep the event group so a live handler cannot touch freed memory. */
+        ESP_LOGW(TAG, "Leaving the scan event group allocated; handler may still run");
         return;
     }
     release_event_group();
@@ -234,9 +252,30 @@ static void destroy_sta_netif(wifi_stack_t *stack)
     stack->sta_created = false;
 }
 
+static bool destroy_owned_event_loop(wifi_stack_t *stack)
+{
+    esp_err_t err;
+
+    if (stack == NULL || !stack->loop_owned) {
+        return false;
+    }
+
+    err = esp_event_loop_delete_default();
+    log_cleanup_error("Default event loop delete", err);
+    if (err != ESP_OK) {
+        return false;
+    }
+    stack->loop_owned = false;
+    return true;
+}
+
 static void unwind_wifi_stack(wifi_stack_t *stack)
 {
+    bool handler_removed;
+    bool loop_destroyed;
+
     if (stack == NULL) {
+        release_temporary_scan_resources(NULL, false);
         return;
     }
 
@@ -248,12 +287,16 @@ static void unwind_wifi_stack(wifi_stack_t *stack)
         log_cleanup_error("Wi-Fi deinit", esp_wifi_deinit());
         stack->wifi_inited = false;
     }
-    (void)unregister_scan_handler(stack);
+
+    /* Unregister while the event loop is still present, then drop owned resources. */
+    handler_removed = unregister_scan_handler(stack);
     destroy_sta_netif(stack);
-    if (stack->loop_owned) {
-        log_cleanup_error("Default event loop delete", esp_event_loop_delete_default());
-        stack->loop_owned = false;
+    loop_destroyed = destroy_owned_event_loop(stack);
+    if (!wifi_discovery_may_release_scan_events(handler_removed, loop_destroyed)) {
+        ESP_LOGW(TAG, "Leaving the scan event group allocated; handler may still run");
+        return;
     }
+    release_event_group();
 }
 
 static void log_country(void)
@@ -510,7 +553,7 @@ static void wifi_scan_task(void *arg)
 
     if (init_nvs() != ESP_OK) {
         publish_state(WIFI_DISCOVERY_FAILED, WIFI_DISCOVERY_ERR_INIT);
-        release_event_group();
+        release_temporary_scan_resources(&stack, false);
         log_stack_high_water();
         vTaskDelete(NULL);
         return;
@@ -518,9 +561,8 @@ static void wifi_scan_task(void *arg)
 
     if (init_wifi_stack(&stack) != ESP_OK) {
         ESP_LOGE(TAG, "Wi-Fi initialization failed; continuing without scan");
-        unwind_wifi_stack(&stack);
         publish_state(WIFI_DISCOVERY_FAILED, WIFI_DISCOVERY_ERR_INIT);
-        release_event_group();
+        unwind_wifi_stack(&stack);
         log_stack_high_water();
         vTaskDelete(NULL);
         return;
@@ -528,7 +570,7 @@ static void wifi_scan_task(void *arg)
 
     run_scan();
     /* ADR 0007: keep the successfully initialized Wi-Fi stack after discovery. */
-    release_temporary_scan_resources(&stack);
+    release_temporary_scan_resources(&stack, false);
     log_stack_high_water();
     vTaskDelete(NULL);
 }

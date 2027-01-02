@@ -17,8 +17,11 @@
  * A start failure is returned to the caller. Later Wi-Fi or scan failures are
  * logged by the scan task. Initialization uses checked ESP-IDF calls and does
  * not abort the application. In both cases the sensor poller and display task
- * keep running. After a successful initialization the Wi-Fi stack stays up;
- * temporary scan resources are released when the task exits.
+ * keep running. Recoverable initialization errors are handled here. Internal
+ * fatal assertions inside ESP-IDF cannot be universally intercepted. After a
+ * successful initialization the Wi-Fi stack stays up. The scan event group is
+ * released only after the event handler cannot run, or after an event loop
+ * owned by this task has been destroyed.
  *
  * Call wifi_scan_start() once from the startup context, after the display
  * and poller have been started. A second call returns ESP_ERR_INVALID_STATE.
